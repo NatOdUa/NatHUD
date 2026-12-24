@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Pairing code"
+  },
+  "codePlaceholder": {
+    "message": "Code (empty: one-click pairing)"
+  },
+  "pairButton": {
+    "message": "Pair this tab"
+  },
+  "disconnectButton": {
+    "message": "Disconnect"
+  },
+  "nativePermission": {
+    "message": "Native connection not permitted. Enter the NatHUD code instead."
+  },
+  "nativeNotReady": {
+    "message": "Open browser setup in NatHUD, then retry or enter the code."
+  },
+  "invalidCode": {
+    "message": "Open an HTTPS media tab and enter a valid pairing code."
+  },
+  "pairFailed": {
+    "message": "Could not pair this document. Reload and try again."
+  },
+  "paired": {
+    "message": "Pairing requested. Check the connection in NatHUD."
+  },
+  "disconnected": {
+    "message": "Disconnected and revoked."
+  },
+  "disconnectLocal": {
+    "message": "Disconnected locally; stop the bridge in NatHUD to revoke the session."
+  },
+  "connected": {
+    "message": "Connected to NatHUD."
+  },
+  "modeAuto": {
+    "message": "Auto-follow"
+  },
+  "modePin": {
+    "message": "Pin tab"
+  },
+  "manualSummary": {
+    "message": "Manual pairing code"
+  },
+  "mediaTabsSummary": {
+    "message": "Open media tabs"
+  },
+  "noMediaTabs": {
+    "message": "No open HTTPS media tabs found."
+  },
+  "autoSitesSummary": {
+    "message": "Auto-follow music & video sites"
+  },
+  "autoSitesHint": {
+    "message": "YouTube works by default. Enable extra sites for automatic switching:"
+  },
+  "modeGroupLabel": {
+    "message": "Pairing mode"
+  },
+  "statusDisconnected": {
+    "message": "Disconnected"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD is not running - launch the app"
+  },
+  "nativeConnectBtn": {
+    "message": "Connect automatically"
+  },
+  "nativeSetupHint": {
+    "message": "Right-click NatHUD → Browser: setup connection"
+  },
+  "rateLabel": {
+    "message": "★ Rate"
+  },
+  "rateTitle": {
+    "message": "Rate on Chrome Web Store"
+  }
+}

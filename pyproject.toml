@@ -1,0 +1,20 @@
+[project]
+name = "nathud"
+version = "2.27.0"
+description = "Zero Alt-Tab floating desktop music HUD controller for Windows 11"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "NAT (nertyog)" }]
+keywords = ["windows", "windows-11", "music", "hud", "overlay", "spotify", "youtube-music", "vlc", "mpv", "feishin", "pyside6"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Multimedia :: Sound/Audio :: Players",
+]
+
+[project.urls]
+Homepage = "https://github.com/NatOdUa/NatHUD"
+Repository = "https://github.com/NatOdUa/NatHUD"
+Issues = "https://github.com/NatOdUa/NatHUD/issues"

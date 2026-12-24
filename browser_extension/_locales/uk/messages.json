@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Код прив’язки"
+  },
+  "codePlaceholder": {
+    "message": "Код (порожньо: підключення в один клік)"
+  },
+  "pairButton": {
+    "message": "Прив’язати цю вкладку"
+  },
+  "disconnectButton": {
+    "message": "Від’єднати"
+  },
+  "nativePermission": {
+    "message": "Немає дозволу Native. Введіть код NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Відкрийте налаштування браузера в NatHUD, повторіть або введіть код."
+  },
+  "invalidCode": {
+    "message": "Відкрийте HTTPS-вкладку та введіть правильний код."
+  },
+  "pairFailed": {
+    "message": "Не вдалося прив’язати документ. Оновіть вкладку й повторіть."
+  },
+  "paired": {
+    "message": "Прив’язку запитано. Перевірте підключення в NatHUD."
+  },
+  "disconnected": {
+    "message": "Від’єднано, доступ відкликано."
+  },
+  "disconnectLocal": {
+    "message": "Від’єднано локально; зупиніть міст у NatHUD для відкликання доступу."
+  },
+  "connected": {
+    "message": "Підключено до NatHUD."
+  },
+  "modeAuto": {
+    "message": "Автовибір"
+  },
+  "modePin": {
+    "message": "Закріпити"
+  },
+  "manualSummary": {
+    "message": "Ручний код прив'язки"
+  },
+  "mediaTabsSummary": {
+    "message": "Відкриті медіа-вкладки"
+  },
+  "noMediaTabs": {
+    "message": "Немає відкритих HTTPS-вкладок зі звуком."
+  },
+  "autoSitesSummary": {
+    "message": "Автовибір популярних сайтів"
+  },
+  "autoSitesHint": {
+    "message": "YouTube працює одразу. Увімкни потрібні сервіси для автопідхоплення:"
+  },
+  "modeGroupLabel": {
+    "message": "Режим прив’язки"
+  },
+  "statusDisconnected": {
+    "message": "Від’єднано"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD не запущено - запустіть програму"
+  },
+  "nativeConnectBtn": {
+    "message": "Підключити автоматично"
+  },
+  "nativeSetupHint": {
+    "message": "ПКМ по NatHUD → Браузер: налаштувати підключення"
+  },
+  "rateLabel": {
+    "message": "★ Оцінити"
+  },
+  "rateTitle": {
+    "message": "Оцінити в Chrome Web Store"
+  }
+}
