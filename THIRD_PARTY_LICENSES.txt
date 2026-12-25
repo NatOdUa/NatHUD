@@ -1,0 +1,31 @@
+NatHUD Third-Party Licenses and Attribution
+=============================================
+
+NatHUD itself is licensed under the MIT License (see LICENSE).
+The official Windows distribution binaries of NatHUD are built with PySide6 / Qt 6
+under the GNU Lesser General Public License v3.0 (LGPL-3.0-only) rather than PyQt6
+(GPL-3.0-only). Users may obtain the corresponding PySide6 and Qt 6 source code,
+and inspect or replace dynamically loaded LGPL shared libraries as permitted by
+LGPL-3.0-only.
+
+Summary of Bundled / Runtime Dependencies
+-----------------------------------------
+- PySide6 / shiboken6 / Qt 6 (The Qt Company Ltd)
+  License: LGPL-3.0-only (and GPL-2.0 / GPL-3.0 options; used by NatHUD under LGPL-3.0-only)
+  Source / Info: https://code.qt.io/cgit/pyside/pyside-setup.git/ | https://www.qt.io/licensing/
+- Optional developer-only alternative binding (not used in official MIT-compatible binaries):
+  PyQt6 (Riverbank Computing) — GPL-3.0-only
+- winsdk (Microsoft WinRT projections for Python) — MIT License
+- pycaw (Python Core Audio Windows Library) — MIT License
+- comtypes — MIT License
+- psutil — BSD-3-Clause License
+- requests — Apache-2.0 License
+- aiohttp — Apache-2.0 License
+- cryptography — Apache-2.0 OR BSD-3-Clause License
+- defusedxml — PSF-2.0 License
+- pychromecast — MIT License
+- zeroconf — LGPL-2.1-only License
+- async-upnp-client — Apache-2.0 License
+- python-didl-lite — Apache-2.0 License
+- Pillow (used in test/icon tooling) — HPND / MIT-CMU License
+- mpv (external optional local player binary if present on user system) — GPL-2.0-or-later / LGPL-2.1-or-later

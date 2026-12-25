@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Código de emparejamiento"
+  },
+  "codePlaceholder": {
+    "message": "Código (vacío: vincular con un clic)"
+  },
+  "pairButton": {
+    "message": "Vincular esta pestaña"
+  },
+  "disconnectButton": {
+    "message": "Desconectar"
+  },
+  "nativePermission": {
+    "message": "Conexión nativa no permitida. Escribe el código de NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Abre la configuración del navegador en NatHUD y vuelve a intentarlo o introduce el código."
+  },
+  "invalidCode": {
+    "message": "Abre una pestaña HTTPS con contenido multimedia y escribe un código válido."
+  },
+  "pairFailed": {
+    "message": "No se pudo vincular el documento. Recarga e inténtalo de nuevo."
+  },
+  "paired": {
+    "message": "Vinculación solicitada. Comprueba la conexión en NatHUD."
+  },
+  "disconnected": {
+    "message": "Desconectado y revocado."
+  },
+  "disconnectLocal": {
+    "message": "Desconectado localmente; detén el puente en NatHUD para revocar el acceso."
+  },
+  "connected": {
+    "message": "Conectado a NatHUD."
+  },
+  "modeAuto": {
+    "message": "Auto-seguir"
+  },
+  "modePin": {
+    "message": "Fijar pestaña"
+  },
+  "manualSummary": {
+    "message": "Código manual"
+  },
+  "mediaTabsSummary": {
+    "message": "Pestañas multimedia abiertas"
+  },
+  "noMediaTabs": {
+    "message": "No hay pestañas HTTPS multimedia abiertas."
+  },
+  "autoSitesSummary": {
+    "message": "Seguimiento automático de sitios"
+  },
+  "autoSitesHint": {
+    "message": "YouTube funciona por defecto. Activa otros sitios compatibles:"
+  },
+  "modeGroupLabel": {
+    "message": "Modo de vinculación"
+  },
+  "statusDisconnected": {
+    "message": "Desconectado"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD no está en ejecución - abre la app"
+  },
+  "nativeConnectBtn": {
+    "message": "Conectar automáticamente"
+  },
+  "nativeSetupHint": {
+    "message": "Clic derecho en NatHUD → Navegador: configurar conexión"
+  },
+  "rateLabel": {
+    "message": "★ Valorar"
+  },
+  "rateTitle": {
+    "message": "Valorar en Chrome Web Store"
+  }
+}

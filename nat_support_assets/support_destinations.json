@@ -1,0 +1,83 @@
+{
+  "binance_pay": "https://app.binance.com/uni-qr/Vpgf4oHY",
+  "networks": [
+    {
+      "id": "tron",
+      "network": "TRON (TRC20)",
+      "assets": "USDT, TRX",
+      "address": "TC5J5mBPtzREKvNhqjxrZQnxrt73rzGNKo"
+    },
+    {
+      "id": "bsc",
+      "network": "BNB Smart Chain (BEP20)",
+      "assets": "USDT, BNB",
+      "address": "0xbe5bb87100E046BAd24E3d6f5dbbE8af245D90D3"
+    },
+    {
+      "id": "ton",
+      "network": "TON",
+      "assets": "USDT, GRAM",
+      "address": "UQCbe--CkC1UTsYR5EIHMI9LPOQHlTlp-dSZuEBBKibJcKbv"
+    },
+    {
+      "id": "btc",
+      "network": "Bitcoin",
+      "assets": "BTC",
+      "address": "bc1qq605qg2p6w6986a2hxvumnr6rwae77sxsq7xwz"
+    },
+    {
+      "id": "xmr",
+      "network": "Monero",
+      "assets": "XMR",
+      "address": "43DeizbhvZeCaMhu8gHdxjAynQmmQkSrRMezv8cKhZPDi9TFcWvadZr39Xxm1H3CFR6QtGJmysVXpZBgNHBEcogdDNMqdzp"
+    },
+    {
+      "id": "eth",
+      "network": "Ethereum (ERC20)",
+      "assets": "ETH, USDT, USDC",
+      "address": "0xbe5bb87100E046BAd24E3d6f5dbbE8af245D90D3"
+    },
+    {
+      "id": "sol",
+      "network": "Solana",
+      "assets": "SOL, USDC, USDT",
+      "address": "AVKecPguXfXt3BVLBMUQ9DZtSFxxHfZ77TWXYzWtGQYY"
+    },
+    {
+      "id": "base",
+      "network": "Base",
+      "assets": "ETH, USDC",
+      "address": "0xbe5bb87100E046BAd24E3d6f5dbbE8af245D90D3"
+    },
+    {
+      "id": "arb",
+      "network": "Arbitrum One",
+      "assets": "ETH, ARB, USDT, USDC",
+      "address": "0xbe5bb87100E046BAd24E3d6f5dbbE8af245D90D3"
+    },
+    {
+      "id": "pol",
+      "network": "Polygon PoS",
+      "assets": "POL, USDC",
+      "address": "0xbe5bb87100E046BAd24E3d6f5dbbE8af245D90D3"
+    },
+    {
+      "id": "ltc",
+      "network": "Litecoin",
+      "assets": "LTC",
+      "address": "ltc1q5zuc7hrqfcm5ju5sj3r35ftcr9f4drepaz252a"
+    },
+    {
+      "id": "doge",
+      "network": "Dogecoin",
+      "assets": "DOGE",
+      "address": "DD7zqsgkqHXrDLJPCyi79CqDYqYUYTPSs8"
+    },
+    {
+      "id": "zec",
+      "network": "Zcash",
+      "assets": "ZEC",
+      "address": "u1rcw8g70hxvqkjd00jdg5eyqsp4rv6cpapuzpsdt0zv8y5sdt2d536kp809ujnn0yzdaz78rckyyy7nlh3fzsmcn73fw00twh0qjrc4cs"
+    }
+  ]
+}

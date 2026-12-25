@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Код привязки"
+  },
+  "codePlaceholder": {
+    "message": "Код (пусто: привязка в один клик)"
+  },
+  "pairButton": {
+    "message": "Привязать эту вкладку"
+  },
+  "disconnectButton": {
+    "message": "Отключить"
+  },
+  "nativePermission": {
+    "message": "Нет разрешения на Native. Введите код NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Откройте настройку браузера в NatHUD, затем повторите или введите код."
+  },
+  "invalidCode": {
+    "message": "Откройте HTTPS-вкладку и введите верный код."
+  },
+  "pairFailed": {
+    "message": "Не удалось привязать документ. Обновите вкладку и повторите."
+  },
+  "paired": {
+    "message": "Привязка запрошена. Проверьте подключение в NatHUD."
+  },
+  "disconnected": {
+    "message": "Отключено, доступ отозван."
+  },
+  "disconnectLocal": {
+    "message": "Отключено локально; остановите мост в NatHUD для отзыва доступа."
+  },
+  "connected": {
+    "message": "Подключено к NatHUD."
+  },
+  "modeAuto": {
+    "message": "Автовыбор"
+  },
+  "modePin": {
+    "message": "Закрепить"
+  },
+  "manualSummary": {
+    "message": "Ручной код привязки"
+  },
+  "mediaTabsSummary": {
+    "message": "Открытые медиа-вкладки"
+  },
+  "noMediaTabs": {
+    "message": "Нет открытых HTTPS-вкладок со звуком."
+  },
+  "autoSitesSummary": {
+    "message": "Автовыбор популярных сайтов"
+  },
+  "autoSitesHint": {
+    "message": "YouTube работает сразу. Включи нужные сервисы для автоподхвата:"
+  },
+  "modeGroupLabel": {
+    "message": "Режим привязки"
+  },
+  "statusDisconnected": {
+    "message": "Отключено"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD не запущен - запустите приложение"
+  },
+  "nativeConnectBtn": {
+    "message": "Подключить автоматически"
+  },
+  "nativeSetupHint": {
+    "message": "ПКМ по NatHUD → Браузер: настроить подключение"
+  },
+  "rateLabel": {
+    "message": "★ Оценить"
+  },
+  "rateTitle": {
+    "message": "Оценить в Chrome Web Store"
+  }
+}

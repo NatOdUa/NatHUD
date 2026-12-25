@@ -1,0 +1,28 @@
+# WinGet Manifest Template (submit to microsoft/winget-pkgs after tagging a GitHub Release)
+PackageIdentifier: NatOdUa.NatHUD
+PackageVersion: 2.27.0
+PackageLocale: en-US
+Publisher: NAT (nertyog)
+PublisherUrl: https://github.com/NatOdUa
+PackageName: NatHUD
+PackageUrl: https://github.com/NatOdUa/NatHUD
+License: MIT
+LicenseUrl: https://github.com/NatOdUa/NatHUD/blob/main/LICENSE
+ShortDescription: Zero Alt-Tab floating music HUD overlay for Windows 10/11 (Feishin, MPV, YouTube Music, SMTC)
+Moniker: nathud
+Tags:
+  - music
+  - hud
+  - overlay
+  - windows-11
+  - mpv
+  - youtube-music
+  - feishin
+Installers:
+  - Architecture: x64
+    InstallerType: inno
+    Scope: user
+    InstallerUrl: https://github.com/NatOdUa/NatHUD/releases/download/v2.27.0/NatHUD_Setup_v2.27.0.exe
+    InstallerSha256: 877498EBCD55D6E926CF11194FA13AD71EE92E2AB8BEFE72A9B630CD7CF7DAB0
+ManifestType: singleton
+ManifestVersion: 1.6.0

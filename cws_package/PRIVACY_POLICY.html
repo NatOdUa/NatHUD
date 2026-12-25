@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy Policy - NatHUD Browser Bridge</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #161f30;
+        --border: #2a3954;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #60a5fa;
+      }
+    }
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(#f8fafc, #0f172a);
+        --card: light-dark(#ffffff, #161f30);
+        --border: light-dark(#e2e8f0, #2a3954);
+        --text: light-dark(#0f172a, #f1f5f9);
+        --muted: light-dark(#475569, #94a3b8);
+        --accent: light-dark(#2563eb, #60a5fa);
+      }
+    }
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 32px;
+    }
+    h1 { margin-top: 0; font-size: 1.55rem; }
+    h2 { margin-top: 1.4rem; font-size: 1.1rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; }
+    a { color: var(--accent); }
+    code { font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy - NatHUD Browser Bridge</h1>
+    <p class="meta">Last updated: December 22, 2026</p>
+
+    <h2>1. Overview</h2>
+    <p><strong>NatHUD Browser Bridge</strong> connects one browser media tab to your local NatHUD desktop mini-player on Windows. All processing and communication happen strictly on your own computer via local loopback (<code>127.0.0.1</code>).</p>
+
+    <h2>2. Data Collection &amp; Sharing</h2>
+    <p><strong>This extension does not collect, transmit off-device, sell, or share any personal data, browsing history, cookies, form data, or analytics.</strong></p>
+    <ul>
+      <li>Zero external servers, cloud APIs, telemetry, or advertising SDKs are used.</li>
+      <li>Now-playing metadata (track title, playback time, volume) is sent only to your local <code>http://127.0.0.1</code> NatHUD process using a per-session bearer token.</li>
+    </ul>
+
+    <h2>3. Local Storage &amp; Permissions</h2>
+    <ul>
+      <li><code>storage</code>: Saves your mode preference (<code>auto</code> / <code>pin</code>) in <code>chrome.storage.local</code> and ephemeral pairing session tokens in <code>chrome.storage.session</code>.</li>
+      <li><code>scripting</code> &amp; <code>activeTab</code>: Reads playback state and executes explicit playback actions strictly on the active or explicitly paired HTTPS media tab.</li>
+      <li><code>nativeMessaging</code> (optional): Exchanges one-time local pairing tokens with the local NatHUD Windows host (<code>ua.od.nat.nathud</code>) on explicit user pairing.</li>
+      <li><code>host_permissions</code> &amp; <code>optional_host_permissions</code>: Enables automatic discovery only for <code>127.0.0.1</code>, YouTube, and optional streaming sites explicitly enabled by you.</li>
+    </ul>
+
+    <h2>4. Contact</h2>
+    <p>Questions? Email <a href="mailto:info@nat.od.ua">info@nat.od.ua</a> or visit <a href="https://github.com/NatOdUa/NatHUD">GitHub (NAT)</a>.</p>
+  </main>
+</body>
+</html>

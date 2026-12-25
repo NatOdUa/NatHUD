@@ -1,0 +1,49 @@
+# Changelog
+
+## v2.27.0 (2026-12-24)
+
+### Added
+- **4-Mode Audio Mixer Switcher & Interactive Tray Icon (`hud_actions.py`, `volume_osd_hook.py`, `hud_mixer_popover.py`, `hud_settings.py`):** Unified mode dropdown (`off`, `hud` default, `tray`, `replace`) plus a 4-mode right-click submenu. Tray mode adds a dynamic vector speaker icon (muted / 25% / 55% / 90%), LMB opens the mixer anchored near the tray, hover mouse wheel adjusts master volume with a tray-side OSD (`TrayWheelHook` strictly active only while the tray icon is visible), and middle-click toggles mute/unmute while preserving the exact volume.
+- **Smooth Wheel Volume & `VolumeHudBadge`:** Added click-through `168×36` live volume readout badge, same-batch result coalescing, stale `_mixer_job` overwrite protection, and uniform `QToolTip` styling across themes.
+- **Optional Windows 10/11 Volume OSD Replacement (`volume_osd_hook.py`, disabled by default):** Intercepts strictly `VK_VOLUME_MUTE / DOWN / UP` via official Win32 `RegisterHotKey` (zero `WH_KEYBOARD_LL` hooks, zero DLL injection into Explorer), shows a compact themed `VolumeOsdPopup` (or opens the mixer), hides Win10 `NativeHWNDHost` safely with `atexit` restore, and restores Windows defaults in 1 click. Subprocess-verified `0%` overhead when disabled.
+- **Opt-in User Plugins Engine & SDK (`user_plugins.py`, `docs/plugins_sdk/`, disabled by default):** Zero folder scan and zero imports while `user_plugins_enabled: false`. Adds **Settings → Plugins** with manifest discovery, per-plugin toggle, auto-generated config forms, Windows Credential Manager secret storage (`PluginSecretStore`), isolated background polling/command worker threads, source selection + custom actions menu, and clean `example_http_player` template.
+
+### Improved & Fixed
+- **Taskbar Widget Polish (Win10/11):** Lowered mini-width down to `64 px` (`80 / 140 / 200...` presets), added free horizontal middle-button dragging inside the vacant taskbar gap (`taskbar_widget_offset_x`) with dual-side resize handles, expanded UIA support to Windows 10 (`build >= 10240`, `MSTaskListWClass` container skip), fixed `logical_slot()` at `64–65 px` across integer/fractional DPIs, and added rolling `10 s` UIA grace to prevent tab-switch size jumps.
+- **SMTC Auto-Mode & Stability:** Automatically releases stale `_auto_hold_app` / `selected_app_id` when another player or Chrome/YouTube starts playing in `auto` mode, and stops thumbnail-race track switches from flashing `Waiting (NatHUD)...`.
+
+## v2.26.0 (2026-12-23)
+
+### Added
+- **Modular WASAPI App Mixer & Audio Output Device Switcher (enabled by default, strictly lazy-loaded):**
+  - **0% idle overhead:** Even with `audio_mixer_enabled: true` by default, `mixer_backend.py` and `hud_mixer_popover.py` are never imported until you open the mixer (`🎚`), and can be completely disabled in 1 click from the mixer's `⋯` menu, right-click on `🎚`, or **Settings → Mixer**.
+  - **Cached COM Handles & Silky 30 FPS VU Meters:** Two-speed active-only polling — 33 ms (~30 FPS) `poll_peaks()` reads cached `IAudioMeterInformation` pointers with studio-style attack/decay ballistics (zero enumeration/psutil overhead), while 700 ms structural refresh pauses during slider drags. Instant cached writes for `ISimpleAudioVolume` / `IAudioEndpointVolume`.
+  - **Opacity & Free Per-Preset Resize:** Adjustable `mixer_opacity` (`Ctrl + Wheel` anywhere over the mixer including sliders, plus Settings spinbox) and native `WM_NCHITTEST` border/corner resizing persisted per preset (`mixer_sizes`) with 1-click size reset.
+  - **5 Distinct Visual Presets:** `flyout` (EarTrumpet list), `console` (Studio vertical faders), `gamebar` (2-column Game Bar grid + 1-click device pills), `strip` (scrollable horizontal dock ribbon), and `compact` (Nano-Pills interactive progress-bar sliders).
+  - **Popover & Standalone Pinned Widget (`📌`):** Use integrated with the main HUD or pin as a draggable standalone widget (`mixer_detached_pos`), even when the main HUD is hidden.
+  - **Fast Tooltips (`180 ms`):** `install_fast_tooltips` (`QProxyStyle('Fusion')`) cuts tooltip delay across the HUD, mixer, and settings.
+  - **Timeline Hover Timestamp, A–B Loop & Strip Square Cover:** Hovering/dragging any seekbar shows exact time flush above the taskbar; capability-gated A–B loop (`ab_loop.py`) with range markers; 3-state repeat (`off/track/playlist`) on VLC/MPV/Foobar2000; full-height square cover art on the left of Strip Mode (`h ≥ 42`, `w ≥ 220`).
+  - **12-Language Localization:** Full coverage across all 12 languages (`738` audited keys + `31` dynamic prefixes).
+
+## v2.25.0 (2026-12-22)
+
+### Added
+- **Universal Browser Bridge Extension (`v1.0.0`):** Supports YouTube & YouTube Music by default, optional 1-click auto-follow permissions for Spotify Web, Deezer, SoundCloud, Apple Music, Twitch, and Tidal, plus universal HTML5 media fallback on any HTTPS page. Includes per-tab volume, native likes, open media tabs switcher, `Auto-follow` / `Pin tab` modes, dynamic localhost port fallback (`127.0.0.1:51839`), and automatic reconnect across restarts.
+- **4 Selectable Windows 11 Taskbar Backends:** `owned` (default with automatic Win11 XAML Mica fallback from `embed`), `embed` (Win10/StartAllBack `SetParent`), `overlay`, and `appbar` (reserved edge strip). Includes auto-fill width mode and inner-edge resizing up to `1600 px` with a subtle 3-dot grip and `WM_SIZING` icon-overlap clamp.
+- **Custom Block Layout Constructor:** 2-step drag-and-resize editor with Undo, presets, and proportional scaling.
+- **1-Click Recovery & Single-Instance Wake IPC:** Recover a hidden HUD from the top of the tray menu, Settings, optional `toggle_hud` hotkey, or by launching `NatHUD.exe` again (`config.json.wake`).
+- **Direct Size Controls & Quick Modes:** Live `W × H` display, spinboxes, apply button, and `2×2` quick mode buttons in *Settings → Size*.
+- **1-Click VLC Setup, Diagnostics Hub & First-Run Wizard:** Streamlined onboarding and connection diagnostics across local/browser/network players.
+- **PySide6 (`LGPL-3.0-only`) Default Distribution & `THIRD_PARTY_LICENSES.txt`:** Full MIT compatibility for binary distributions while keeping optional `PyQt6` development compatibility.
+
+### Fixed
+- **Zero-Jump Windows 11 Taskbar Stability:** Allowed Explorer (`CabinetWClass`) and Desktop (`Progman`/`WorkerW`/`SHELLDLL_DefView`) foreground focus without suspending the owned HUD; skipped redundant `SetWindowPos` calls in steady state; excluded NatHUD's own PID from UIA occupancy scans; fixed `meta[:4]` width-change grace handling (`12 s` grace on transient UIA popups).
+- **Zero Horizontal Overflow in Settings (`132/132`):** Resized Settings to `840×560` with `2×2` Quick Modes grid and compact `QComboBox` policies — zero horizontal scrollbars across all 11 tabs × 12 languages (`686` keys + `31` dynamic prefixes).
+- **Public Open-Source Cleanup:** Renamed main controller class to `NatHUDWindow` (`NatHUD_*` dev profiles, player-neutral lyrics title), removed internal docs and personal links, updated Privacy Policy and CWS manifests to match `v1.0.0`.
+- **Windows 11 Taskbar UIA COM (`RPC_E_CHANGED_MODE`):** Gracefully handles pre-initialized COM apartments without returning `None` or uninitializing foreign apartments.
+
+## v2.24.0 (2026-11-26)
+
+### Added
+- Initial Windows 11 Taskbar Overlay mode, Windows Credential Manager integration for Feishin Remote (`:4333`), initial Browser Bridge (`:51839`), Inno Setup installer script, and GitHub Actions CI/CD workflows.
+- `WM_SIZING` 33 ms coalescing and serialized MPV IPC readback.

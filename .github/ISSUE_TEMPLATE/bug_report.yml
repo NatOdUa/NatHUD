@@ -1,0 +1,55 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in NatHUD
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please share clear reproduction steps so we can fix it fast.
+  - type: input
+    id: version
+    attributes:
+      label: NatHUD Version / Build
+      placeholder: e.g. v2.24.0 (Installer / Portable / Source)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Windows Version
+      options:
+        - Windows 11 (24H2 / 23H2)
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Active Media Source
+      options:
+        - Feishin + MPV
+        - YouTube / YouTube Music (Chrome / Edge Extension)
+        - Windows SMTC (Spotify / Deezer / Browser)
+        - Network Device (Cast / DLNA / Kodi / Android TV)
+        - UI / Window Mode / Resize
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior vs what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch NatHUD
+        2. Switch to ...
+        3. Observe ...
+    validations:
+      required: true
