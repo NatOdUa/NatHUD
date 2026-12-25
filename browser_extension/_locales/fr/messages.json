@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Code d’association"
+  },
+  "codePlaceholder": {
+    "message": "Code (vide : association en un clic)"
+  },
+  "pairButton": {
+    "message": "Associer cet onglet"
+  },
+  "disconnectButton": {
+    "message": "Déconnecter"
+  },
+  "nativePermission": {
+    "message": "Connexion native non autorisée. Saisissez le code NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Ouvrez la configuration du navigateur dans NatHUD, puis réessayez ou saisissez le code."
+  },
+  "invalidCode": {
+    "message": "Ouvrez un onglet multimédia HTTPS et saisissez un code valide."
+  },
+  "pairFailed": {
+    "message": "Association impossible. Rechargez et réessayez."
+  },
+  "paired": {
+    "message": "Association demandée. Vérifiez la connexion dans NatHUD."
+  },
+  "disconnected": {
+    "message": "Déconnecté et révoqué."
+  },
+  "disconnectLocal": {
+    "message": "Déconnecté localement ; arrêtez le pont dans NatHUD pour révoquer l’accès."
+  },
+  "connected": {
+    "message": "Connecté à NatHUD."
+  },
+  "modeAuto": {
+    "message": "Auto-suivi"
+  },
+  "modePin": {
+    "message": "Épingler"
+  },
+  "manualSummary": {
+    "message": "Code manuel"
+  },
+  "mediaTabsSummary": {
+    "message": "Onglets média ouverts"
+  },
+  "noMediaTabs": {
+    "message": "Aucun onglet média HTTPS ouvert."
+  },
+  "autoSitesSummary": {
+    "message": "Suivi auto des sites média"
+  },
+  "autoSitesHint": {
+    "message": "YouTube fonctionne par défaut. Activez d’autres services :"
+  },
+  "modeGroupLabel": {
+    "message": "Mode d’association"
+  },
+  "statusDisconnected": {
+    "message": "Déconnecté"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD n’est pas lancé - ouvrez l’application"
+  },
+  "nativeConnectBtn": {
+    "message": "Connecter automatiquement"
+  },
+  "nativeSetupHint": {
+    "message": "Clic droit sur NatHUD → Navigateur : configurer la connexion"
+  },
+  "rateLabel": {
+    "message": "★ Noter"
+  },
+  "rateTitle": {
+    "message": "Noter sur le Chrome Web Store"
+  }
+}

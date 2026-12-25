@@ -1,0 +1,18 @@
+{
+  "qr/arb.png": "16ed96a8bea6a3721f1847e0d7e4a14c52fd7867101f839e99571e3a2f5d5807",
+  "qr/base.png": "16ed96a8bea6a3721f1847e0d7e4a14c52fd7867101f839e99571e3a2f5d5807",
+  "qr/binance_pay.png": "3b02da344bfbc7bdb143f8cc53d0a048dcb2b2755780e66e779a13c0663c6f34",
+  "qr/bsc.png": "16ed96a8bea6a3721f1847e0d7e4a14c52fd7867101f839e99571e3a2f5d5807",
+  "qr/btc.png": "0cecf55b5d615c39d639d76fea2a26775fa9c1f5dc21591e367a8a66ba9e7fcc",
+  "qr/doge.png": "14dfcd0eab13d2fb8272acd9346fb3c775e4333ca402606adabd642965b446e8",
+  "qr/eth.png": "16ed96a8bea6a3721f1847e0d7e4a14c52fd7867101f839e99571e3a2f5d5807",
+  "qr/ltc.png": "cd9fb22cc8457423ebb82bb868fa4170067a89ec9939e9c9f6277b46e643ef64",
+  "qr/pol.png": "16ed96a8bea6a3721f1847e0d7e4a14c52fd7867101f839e99571e3a2f5d5807",
+  "qr/sol.png": "532c0ff78c77cce6f8e51b87c58b8be70863695e7fb27fcb103c122072dddbf4",
+  "qr/ton.png": "a392da52311373eba5da303456edec8cc8eddffde2a90047571176ffdb6fff73",
+  "qr/tron.png": "73bf2e8f5a6f3a2406a4c5d001ba8faefbaeab1d96ac484b2691ce0238448729",
+  "qr/xmr.png": "2a703d16a4d7ba00a03052851c4c4586a8c9aa151276fcad613cf43a157f129e",
+  "qr/zec.png": "80088831be5c7b262a6f41f92d41ce084d609173b29c9cbd18a865a2a520b5cf",
+  "support_destinations.json": "09caa95de3d6e318126bf1e8cfc53fd4b6eee1bd4efd4eff6ca60e3a2b67f56c",
+  "translations.json": "eac5de6da5c9215635397d6e1bba33c32c0cbb526d95c19052e93948f51a1fc0"
+}

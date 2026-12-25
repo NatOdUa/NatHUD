@@ -1,0 +1,31 @@
+{
+  "version": "2.28.0",
+  "description": "Zero Alt-Tab floating desktop music HUD controller for Windows 10/11",
+  "homepage": "https://github.com/NatOdUa/NatHUD",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/NatOdUa/NatHUD/releases/download/v2.28.0/NatHUD-v2.28.0-win64-portable.zip",
+      "hash": "55f29ee999c67af05c8d2535a5a81d776616a7c8678a1f52d88e717273f6b763"
+    }
+  },
+  "bin": [
+    "NatHUD.exe",
+    "START_NATHUD.cmd"
+  ],
+  "shortcuts": [
+    [
+      "NatHUD.exe",
+      "NatHUD"
+    ]
+  ],
+  "persist": "config.json",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/NatOdUa/NatHUD/releases/download/v$version/NatHUD-v$version-win64-portable.zip"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+let calls=0, waits=0,track='a',never=false,ad=false;
+const v={volume:.5,muted:false,paused:false,duration:180,currentTime:10,seeking:false};
+const p={getVideoData:()=>({video_id:track}),classList:{contains:s=>ad},seekTo:(n,allow)=>{assert.equal(allow,true);calls++;v.seeking=true;if(!never)setTimeout(()=>{v.currentTime=n;v.seeking=false},75)}};
+const ctx={location:{hostname:'www.youtube.com',href:'https://www.youtube.com/watch?v=a',pathname:'/watch'},document:{title:'track',querySelector:s=>s.startsWith('video')?v:null,getElementById:()=>p},navigator:{},URL,setTimeout:(fn,n)=>{waits++;return setTimeout(fn,n)},chrome:{runtime:{onMessage:{addListener:()=>{}}}}};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/worker.js','utf8'),ctx);
+(async()=>{let run=(action,args)=>ctx.pageOp({action,args,track:'a'});
+assert.equal(await run('seek',{seconds:70}),'acknowledged');assert.equal(v.currentTime,70);assert.equal(calls,1);assert.ok(waits>0);
+assert.equal(await run('adjust_seek',{delta:-20}),'acknowledged');assert.equal(v.currentTime,50);
+never=true;assert.equal(await run('seek',{seconds:90}),'error');assert.equal(v.currentTime,50);
+ad=true;assert.equal(await run('seek',{seconds:100}),'rejected');assert.equal(calls,3);
+console.log('PASS: 4 focused native/async/failed/ad seek scenarios');})().catch(e=>{console.error(e);process.exitCode=1});

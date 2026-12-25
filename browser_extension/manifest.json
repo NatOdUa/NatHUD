@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "NatHUD Browser Bridge",
+  "version": "1.0.0",
+  "description": "Pair web media players (YouTube, Spotify, Deezer, SoundCloud, Twitch, Apple Music & more) with local NatHUD.",
+  "homepage_url": "https://github.com/NatOdUa/NatHUD",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://www.youtube.com/*",
+    "https://music.youtube.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://open.spotify.com/*",
+    "https://www.deezer.com/*",
+    "https://soundcloud.com/*",
+    "https://music.apple.com/*",
+    "https://www.twitch.tv/*",
+    "https://listen.tidal.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "tick.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "minimum_chrome_version": "116",
+  "optional_permissions": [
+    "nativeMessaging"
+  ],
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8SClRU3NTzRfbhTA6VAW2F4K4Rg8xum2moTYNuG0EC8R86NFV8/5BDZorsUpFNXXXIhE14tqtBtfEb0tBl0DNv8ZP3eOUh3jAd3HS7VzqgiOj81muIhkrwfZZOBu4I/c7B/NLPgdXHmb2HR9CcRifcViHAFx9uSQBWZfaZly91iD/a52hSwxBoKZ2qaYP6aJEK8sILgAOAvNHRE/PwMKkARAWmeR3sGynYzKUqEqZ8HOUN8bn7Wk/4euGFTwvJgyqm211uTvugw5pGjgIRjYOPCRVrAKAixyOvJy36Q3ES8G2TIQz3EuQCsUuBZy0FqMrIXbKSiXAztK0BR/c4C7IwIDAQAB"
+}

@@ -1,0 +1,557 @@
+"""Extracted menu, pin-style, and preset helpers to keep nathud.pyw maintainable."""
+from __future__ import annotations
+
+from qt_compat.QtCore import QPoint
+from qt_compat.QtGui import QAction, QCursor
+from qt_compat.QtWidgets import QMenu
+
+import browser_bridge
+from feishin_navigation import matches_app
+from hud_theme import THEMES, get_menu_stylesheet
+
+
+def build_frame_menu(self, parent_menu=None):
+    sub_frame = QMenu("🖼 Рамка и скругление", self)
+    if hasattr(self, 'current_theme'):
+        sub_frame.setStyleSheet(get_menu_stylesheet(self.current_theme))
+    sub_rad = sub_frame.addMenu("🔘 Радиус скругления (Corners)")
+    sub_rad.setStyleSheet(sub_frame.styleSheet())
+    curr_rad_mode = self.cfg.get('border_radius_mode', 'auto')
+    curr_rad_fixed = int(self.cfg.get('border_radius_fixed', 10))
+    r_l = self.cfg.get('border_radius_large', 10)
+    r_m = self.cfg.get('border_radius_medium', 6)
+    r_s = self.cfg.get('border_radius_small', 4)
+    act_rad_auto = QAction(f"🔄 Адаптивный (авто: {r_l}px / {r_m}px / {r_s}px)", self)
+    act_rad_auto.setCheckable(True)
+    act_rad_auto.setChecked(curr_rad_mode == 'auto')
+    act_rad_auto.triggered.connect(lambda: self._set_border_radius_mode('auto'))
+    sub_rad.addAction(act_rad_auto)
+    sub_rad.addSeparator()
+    for r_val, r_label in (
+        (0, "Прямые углы (0 px)"), (4, "Минимальный (4 px)"), (6, "Компактный (6 px)"),
+        (8, "Средний (8 px)"), (10, "Стандартный (10 px)"), (14, "Скругленный (14 px)"),
+        (18, "Максимальный (18 px)"),
+    ):
+        act_r = QAction(r_label, self)
+        act_r.setCheckable(True)
+        act_r.setChecked(curr_rad_mode == 'fixed' and curr_rad_fixed == r_val)
+        act_r.triggered.connect(lambda _, val=r_val: self._set_border_radius_mode('fixed', val))
+        sub_rad.addAction(act_r)
+    sub_rad.addSeparator()
+    act_r_custom = QAction("⚙ Задать свой радиус...", self)
+    act_r_custom.triggered.connect(self._dialog_custom_border_radius)
+    sub_rad.addAction(act_r_custom)
+    act_r_tiers = QAction("⚙ Настроить пороги авто-скругления...", self)
+    act_r_tiers.triggered.connect(self._dialog_configure_auto_radii)
+    sub_rad.addAction(act_r_tiers)
+    sub_frame.addSeparator()
+    sub_bw = sub_frame.addMenu("📏 Толщина рамки (Border)")
+    sub_bw.setStyleSheet(sub_frame.styleSheet())
+    curr_bw = float(self.cfg.get('border_width', 1.0))
+    for bw_val, bw_label in (
+        (0.0, "Без рамки (0 px)"), (1.0, "Тонкая (1 px) — стандарт"),
+        (1.5, "Полуторная (1.5 px)"), (2.0, "Четкая (2 px)"), (3.0, "Толстая (3 px)"),
+    ):
+        act_b = QAction(bw_label, self)
+        act_b.setCheckable(True)
+        act_b.setChecked(abs(curr_bw - bw_val) < 0.05)
+        act_b.triggered.connect(lambda _, val=bw_val: self._set_border_width(val))
+        sub_bw.addAction(act_b)
+    sub_bw.addSeparator()
+    act_bw_custom = QAction("⚙ Задать свою толщину...", self)
+    act_bw_custom.triggered.connect(self._dialog_custom_border_width)
+    sub_bw.addAction(act_bw_custom)
+    return sub_frame
+
+
+def show_sessions_menu(self, global_pos=None):
+    menu = QMenu(self)
+    menu.setStyleSheet(get_menu_stylesheet(self.current_theme if hasattr(self, 'current_theme') else THEMES['tokyo_night']))
+    header_act = QAction("🎧 Активные медиа-сессии:", self)
+    header_act.setEnabled(False)
+    menu.addAction(header_act)
+    menu.addSeparator()
+    f_title = self._mpv_poller.current().get('media-title') or 'Navidrome'
+    act_f = QAction(f"🎵 Feishin ({f_title[:28]})", self)
+    act_f.setCheckable(True)
+    act_f.setChecked(not self.remote_mgr.is_remote_active and getattr(self, '_active_source', 'feishin') == 'feishin')
+    act_f.triggered.connect(lambda: self._set_media_source('feishin'))
+    menu.addAction(act_f)
+    sessions = self.smtc.get_available_sessions() if hasattr(self, 'smtc') and self.smtc else []
+    ids = [entry.get('app_id') for entry in sessions]
+    binding = self._mpv_poller.current().get('_feishin_smtc_binding')
+    for s in sessions:
+        if not s.get('app_id') or ids.count(s['app_id']) != 1:
+            continue
+        if matches_app(s['app_id'], binding):
+            continue
+        icon = s.get('app_icon', '🌐')
+        name = s.get('app_name', 'Медиа')
+        track = s.get('title', '')
+        label = f"{icon} {name}: {track[:25]}" if track else f"{icon} {name}"
+        act_s = QAction(label, self)
+        act_s.setCheckable(True)
+        act_s.setChecked(getattr(self, '_active_source', '') == 'smtc' and self.smtc.selected_app_id == s['app_id'])
+        app_id = s['app_id']
+        act_s.triggered.connect(lambda _, aid=app_id: self._select_smtc_app(aid))
+        menu.addAction(act_s)
+    if self._live_browser_source():
+        act_b = menu.addAction('Browser (привязанная вкладка)')
+        act_b.setCheckable(True)
+        dev = self.remote_mgr.active_device
+        act_b.setChecked(bool(self.remote_mgr.is_remote_active and dev and dev.stable_id == browser_bridge.TARGET))
+        act_b.triggered.connect(lambda: self._select_remote_target(browser_bridge.TARGET))
+    self._add_browser_actions(menu)
+    if self.cfg.get('user_plugins_enabled', False):
+        pm = getattr(self, '_user_plugin_mgr', None)
+        src_plugins = pm.get_source_plugins() if pm is not None else []
+        if src_plugins:
+            menu.addSeparator()
+            active_pid = active_plugin_source_id(self)
+            for pinfo in src_plugins:
+                act_p = menu.addAction(f"{pinfo.icon} {pinfo.name}", lambda _c=False, pid=pinfo.id: select_plugin_source(self, pid))
+                act_p.setCheckable(True)
+                act_p.setChecked(active_pid == pinfo.id)
+                if pinfo.actions:
+                    sub = menu.addMenu(f"{pinfo.icon} {pinfo.name}")
+                    sub.setStyleSheet(menu.styleSheet())
+                    for ainfo in pinfo.actions:
+                        sub.addAction(
+                            ainfo['label'],
+                            lambda _c=False, pid=pinfo.id, aid=ainfo['id']: dispatch_plugin_command(self, f'custom:{aid}', None, pid),
+                        )
+    menu.addSeparator()
+    act_auto = QAction("⚡ Авто (переключать по звуку)", self)
+    act_auto.setCheckable(True)
+    act_auto.setChecked(self.media_source == 'auto' and self.smtc.selected_app_id is None)
+    act_auto.triggered.connect(lambda: self._reset_to_auto_source())
+    menu.addAction(act_auto)
+    pos = global_pos or QCursor.pos()
+    self._localize_menu(menu)
+    menu.exec(pos)
+
+
+def update_pin_style(self):
+    acc = self.current_theme.get('accent', '#00f2fe') if hasattr(self, 'current_theme') else '#00f2fe'
+    for btn_attr in ('pin_btn', 'card_pin_btn', 'strip_pin_btn'):
+        if hasattr(self, btn_attr):
+            btn = getattr(self, btn_attr)
+            if self.pinned:
+                btn.setText("📌")
+                self._set_ui_tooltip(btn, "📌 Закреплено поверх всех окон (Клик: открепить)")
+                btn.setStyleSheet(
+                    f"QPushButton {{ background: rgba(0, 242, 254, 0.35); border: 1.5px solid {acc}; border-radius: 4px; font-size: 11px; padding: 0px; }}"
+                    "QPushButton:hover { background: rgba(0, 242, 254, 0.55); }"
+                )
+            else:
+                btn.setText("📍")
+                self._set_ui_tooltip(btn, "📍 Обычное окно (Клик: закрепить поверх всех)")
+                btn.setStyleSheet(
+                    "QPushButton { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; font-size: 11px; padding: 0px; }"
+                    "QPushButton:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.25); }"
+                )
+    cp = getattr(self, 'custom_page', None)
+    st = getattr(self, 'stack', None)
+    if cp is not None and st is not None and st.currentIndex() == 4 and getattr(cp, '_last_state', None):
+        cp.apply_state(cp._last_state)
+
+
+def _populate_remote_menu(self, menu):
+    net_enabled = self.cfg.get('network_media_enabled', False)
+    if not net_enabled:
+        act_turn_on = QAction("📡 Включить сетевые устройства...", self)
+        act_turn_on.triggered.connect(self._show_network_device_dialog)
+        menu.addAction(act_turn_on)
+        return
+    is_local = not (hasattr(self, 'remote_mgr') and self.remote_mgr.is_remote_active)
+    act_local = QAction("💻 Этот компьютер (Локальный звук)", self)
+    act_local.setCheckable(True)
+    act_local.setChecked(is_local)
+    act_local.triggered.connect(self._select_local_target)
+    menu.addAction(act_local)
+    menu.addSeparator()
+    devices = self.remote_mgr.registry.get_all() if hasattr(self, 'remote_mgr') else []
+    active_dev = self.remote_mgr.active_device if hasattr(self, 'remote_mgr') else None
+    for dev in devices:
+        if dev.protocol == 'browser':
+            continue
+        is_cur = (active_dev is not None and active_dev.stable_id == dev.stable_id)
+        act_dev = QAction(f"[{dev.protocol.upper()}] {dev.display_name}", self)
+        act_dev.setCheckable(True)
+        act_dev.setChecked(is_cur)
+        act_dev.triggered.connect(lambda _, sid=dev.stable_id: self._select_remote_target(sid))
+        menu.addAction(act_dev)
+    menu.addSeparator()
+    act_scan = QAction("🔍 Сканировать сеть", self)
+    act_scan.triggered.connect(lambda: self.remote_mgr.scan())
+    menu.addAction(act_scan)
+    act_cfg = QAction("⚙ Настройки сетевых устройств...", self)
+    act_cfg.triggered.connect(self._show_network_device_dialog)
+    menu.addAction(act_cfg)
+
+
+def show_target_menu(self, global_pos=None):
+    if global_pos is None:
+        sender = self.sender()
+        if sender and hasattr(sender, 'mapToGlobal'):
+            global_pos = sender.mapToGlobal(QPoint(0, sender.height()))
+        else:
+            global_pos = self.cursor().pos()
+    menu = QMenu(self)
+    menu.setStyleSheet(get_menu_stylesheet(self.current_theme))
+    _populate_remote_menu(self, menu)
+    self._localize_menu(menu)
+    menu.exec(global_pos)
+
+
+def build_network_media_submenu(self, parent_menu):
+    sub_net = parent_menu.addMenu("📡 Сетевые устройства")
+    sub_net.setStyleSheet(parent_menu.styleSheet())
+    _populate_remote_menu(self, sub_net)
+    return sub_net
+
+
+def apply_ui_preset(self, preset_key, save_config_fn):
+    self.cfg['ui_preset'] = preset_key
+    if preset_key == 'must_have':
+        for k in ('btn_visible_repeat', 'btn_visible_ab', 'btn_visible_star', 'btn_visible_lyrics', 'btn_visible_speed', 'btn_visible_source', 'show_cube_corner_buttons'):
+            self.cfg[k] = False
+        self.cfg['btn_visible_vol'] = True
+        self.cfg['btn_visible_cover'] = True
+        self._show_toast("⚡ Пресет: Только мастхэв")
+    elif preset_key in ('balanced', 'full'):
+        for k in ('btn_visible_repeat', 'btn_visible_ab', 'btn_visible_star', 'btn_visible_lyrics', 'btn_visible_speed', 'btn_visible_source', 'btn_visible_vol', 'btn_visible_cover'):
+            self.cfg[k] = True
+        self.cfg['show_cube_corner_buttons'] = False
+        self._show_toast("🎯 Пресет: Адаптивный баланс" if preset_key == 'balanced' else "🎛 Пресет: Все кнопки")
+    save_config_fn(self.cfg)
+    self._refresh_responsive_layout()
+
+
+MIXER_MODES = ('off', 'hud', 'tray', 'replace')
+
+
+def get_audio_mixer_mode(cfg) -> str:
+    if not cfg.get('audio_mixer_enabled', False):
+        return 'off'
+    if cfg.get('replace_volume_osd', False):
+        return 'replace'
+    if cfg.get('mixer_tray_icon', False):
+        return 'tray'
+    return 'hud'
+
+
+def set_audio_mixer_mode(self, mode: str, save_config_fn=None) -> str:
+    if mode not in MIXER_MODES:
+        mode = 'hud'
+    enabled = (mode != 'off')
+    self.cfg['audio_mixer_enabled'] = enabled
+    self.cfg['mixer_tray_icon'] = mode in ('tray', 'replace')
+    self.cfg['replace_volume_osd'] = (mode == 'replace')
+    persist = save_config_fn or (lambda c: self._persist_settings() if hasattr(self, '_persist_settings') else None)
+    set_audio_mixer_enabled(self, enabled, persist)
+    sync_volume_osd(self)
+    return mode
+
+
+def is_audio_mixer_enabled(self) -> bool:
+    return bool(self.cfg.get('audio_mixer_enabled', False))
+
+
+def teardown_audio_mixer(self):
+    win = getattr(self, '_audio_mixer_win', None)
+    if win is not None:
+        try:
+            win.close()
+            win.deleteLater()
+        except Exception:
+            pass
+        self._audio_mixer_win = None
+
+
+def set_audio_mixer_enabled(self, enabled: bool, save_config_fn):
+    self.cfg['audio_mixer_enabled'] = bool(enabled)
+    save_config_fn(self.cfg)
+    if not enabled:
+        teardown_audio_mixer(self)
+    for act_name in ('_tray_mixer_act', '_tray_device_act'):
+        act = getattr(self, act_name, None)
+        if act is not None:
+            act.setVisible(bool(enabled))
+    if hasattr(self, '_refresh_responsive_layout'):
+        self._refresh_responsive_layout()
+
+
+def toggle_audio_mixer(self, anchor: str = 'hud'):
+    """Strictly lazy: does not import mixer_backend or hud_mixer_popover when disabled."""
+    if not is_audio_mixer_enabled(self):
+        return
+    win = getattr(self, '_audio_mixer_win', None)
+    if win is None:
+        from hud_mixer_popover import AudioMixerWidget
+        win = AudioMixerWidget(self)
+        self._audio_mixer_win = win
+    if win.isVisible():
+        win.hide()
+    else:
+        try:
+            win.show_smart(anchor=anchor)
+        except TypeError:
+            win.show_smart()
+
+
+def cycle_audio_device(self):
+    """Cycle default playback device on demand and release COM immediately."""
+    if not is_audio_mixer_enabled(self):
+        return
+    from mixer_backend import WinAudioMixerBackend
+    backend = WinAudioMixerBackend()
+    try:
+        dev = backend.cycle_device(self.cfg.get('mixer_hidden_devices', []))
+    finally:
+        backend.release()
+    if dev is not None:
+        self._show_toast(f'🔊 {dev.name}')
+        win = getattr(self, '_audio_mixer_win', None)
+        if win is not None and win.isVisible():
+            win.refresh_from_backend()
+    else:
+        self._show_toast(self.ui('Нет другого аудиоустройства'))
+
+
+def apply_mixer_preset(self, preset: str, save_config_fn=None):
+    if preset not in ('flyout', 'console', 'gamebar', 'strip', 'compact'):
+        return
+    self.cfg['mixer_preset'] = preset
+    if save_config_fn is not None:
+        save_config_fn(self.cfg)
+    elif hasattr(self, '_persist_settings'):
+        self._persist_settings()
+    win = getattr(self, '_audio_mixer_win', None)
+    if win is not None:
+        win.set_preset(preset)
+
+
+def disable_audio_mixer(self, save_config_fn=None):
+    """Turn mixer completely off in 1 click: close, release COM, hide button & tray actions."""
+    self.cfg['mixer_tray_icon'] = False
+    self.cfg['replace_volume_osd'] = False
+    if hasattr(self, '_set_audio_mixer_enabled'):
+        self._set_audio_mixer_enabled(False)
+    elif save_config_fn is not None:
+        set_audio_mixer_enabled(self, False, save_config_fn)
+    else:
+        set_audio_mixer_enabled(self, False, lambda c: self._persist_settings() if hasattr(self, '_persist_settings') else None)
+    sync_volume_osd(self)
+    if hasattr(self, '_show_toast'):
+        tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+        self._show_toast(tr('Микшер отключён (вернуть: Настройки → Микшер)'))
+
+
+def build_mixer_mode_submenu(self, parent_menu):
+    from qt_compat.QtGui import QActionGroup
+    tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+    sub = parent_menu.addMenu(tr('Режим микшера'))
+    sub.setStyleSheet(parent_menu.styleSheet())
+    grp = QActionGroup(sub)
+    grp.setExclusive(True)
+    cur = get_audio_mixer_mode(self.cfg)
+    for label, mode in (
+        ('Выключен', 'off'),
+        ('Только в NatHUD (по кнопке)', 'hud'),
+        ('В NatHUD + иконка в трее', 'tray'),
+        ('Замена стандартного HUD Windows (Win10/11)', 'replace'),
+    ):
+        act = sub.addAction(tr(label))
+        act.setCheckable(True)
+        act.setChecked(cur == mode)
+        act.setData(mode)
+        grp.addAction(act)
+        act.triggered.connect(lambda checked, m=mode: set_audio_mixer_mode(self, m) if checked else None)
+    return sub
+
+
+def show_mixer_button_menu(self, global_pos):
+    """Right-click menu on the HUD 🎚 mixer button with quick 1-click full disable."""
+    from qt_compat.QtWidgets import QMenu
+    from hud_theme import get_menu_stylesheet
+    tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+    menu = QMenu(self)
+    menu.setStyleSheet(get_menu_stylesheet(getattr(self, 'current_theme', {})))
+    menu.addAction(tr('🎚 Микшер громкости'), lambda: toggle_audio_mixer(self))
+    menu.addAction(tr('🔊 Переключить аудиоустройство'), lambda: cycle_audio_device(self))
+    build_mixer_mode_submenu(self, menu)
+    if hasattr(self, '_open_organized_settings'):
+        menu.addAction(tr('Настройки микшера…'), lambda: self._open_organized_settings())
+    if self.cfg.get('replace_volume_osd', False) or self.cfg.get('mixer_tray_icon', False):
+        menu.addAction(tr('Вернуть стандартный HUD Windows'), lambda: restore_windows_volume_osd(self))
+    menu.addSeparator()
+    menu.addAction(tr('Выключить микшер полностью'), lambda: disable_audio_mixer(self))
+    menu.exec(global_pos)
+
+
+def init_optional_extensions(self):
+    """Strictly lazy startup hook: imports no extension modules when flags are False."""
+    if self.cfg.get('replace_volume_osd', False) or self.cfg.get('mixer_tray_icon', False):
+        sync_volume_osd(self)
+    if self.cfg.get('user_plugins_enabled', False):
+        sync_user_plugins(self)
+    if self.cfg.get('dynamic_pill_enabled', False) or self.cfg.get('smart_dodge_enabled', False):
+        sync_hud_polish(self)
+
+
+def sync_hud_polish(self):
+    want = bool(self.cfg.get('dynamic_pill_enabled', False) or self.cfg.get('smart_dodge_enabled', False))
+    ctrl = getattr(self, '_hud_polish_ctrl', None)
+    if not want:
+        if ctrl is not None:
+            ctrl.apply_config()
+        return
+    if ctrl is None:
+        from hud_polish import HudPolishController
+        ctrl = HudPolishController(self)
+        self._hud_polish_ctrl = ctrl
+    ctrl.apply_config()
+
+
+def teardown_hud_polish(self):
+    ctrl = getattr(self, '_hud_polish_ctrl', None)
+    if ctrl is not None:
+        try:
+            ctrl.teardown()
+        except Exception:
+            pass
+        self._hud_polish_ctrl = None
+
+
+def sync_volume_osd(self):
+    want = bool(self.cfg.get('replace_volume_osd', False) or self.cfg.get('mixer_tray_icon', False))
+    ctrl = getattr(self, '_volume_osd_ctrl', None)
+    if not want:
+        if ctrl is not None:
+            ctrl.restore_windows_default()
+        return
+    if ctrl is None:
+        from volume_osd_hook import VolumeOsdController
+        ctrl = VolumeOsdController(self)
+        self._volume_osd_ctrl = ctrl
+    ctrl.apply_config()
+
+
+def restore_windows_volume_osd(self, save_config_fn=None):
+    self.cfg['replace_volume_osd'] = False
+    self.cfg['mixer_tray_icon'] = False
+    if save_config_fn is not None:
+        save_config_fn(self.cfg)
+    elif hasattr(self, '_persist_settings'):
+        self._persist_settings()
+    ctrl = getattr(self, '_volume_osd_ctrl', None)
+    if ctrl is not None:
+        ctrl.restore_windows_default()
+    if hasattr(self, '_show_toast'):
+        tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+        self._show_toast(tr('Восстановлен стандартный HUD громкости Windows'))
+
+
+def teardown_volume_osd(self):
+    ctrl = getattr(self, '_volume_osd_ctrl', None)
+    if ctrl is not None:
+        try:
+            ctrl.teardown()
+        except Exception:
+            pass
+        self._volume_osd_ctrl = None
+
+
+def sync_user_plugins(self):
+    if not self.cfg.get('user_plugins_enabled', False):
+        teardown_user_plugins(self)
+        self.cfg['active_plugin_source'] = ''
+        return None
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if pm is None:
+        from user_plugins import PluginManager, plugins_root_dir
+        cfg_path = getattr(self, '_config_path', None)
+        if not cfg_path:
+            import nathud as _nh
+            cfg_path = getattr(_nh, 'CONFIG_PATH', '')
+        pm = PluginManager(
+            plugins_root_dir(cfg_path),
+            toast_cb=(lambda m: self._show_toast(m)) if hasattr(self, '_show_toast') else None,
+        )
+        self._user_plugin_mgr = pm
+    pm.sync_from_config(self.cfg)
+    active = str(self.cfg.get('active_plugin_source') or '')
+    if active and pm.get_plugin(active) is None:
+        self.cfg['active_plugin_source'] = ''
+    return pm
+
+
+def teardown_user_plugins(self):
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if pm is not None:
+        try:
+            pm.unload_all()
+        except Exception:
+            pass
+        self._user_plugin_mgr = None
+
+
+def teardown_all_extensions(self):
+    teardown_audio_mixer(self)
+    teardown_volume_osd(self)
+    teardown_user_plugins(self)
+    teardown_hud_polish(self)
+
+
+def active_plugin_source_id(self) -> str:
+    if not self.cfg.get('user_plugins_enabled', False):
+        return ''
+    pid = str(self.cfg.get('active_plugin_source') or '')
+    if not pid:
+        return ''
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if pm is None or not any(p.id == pid for p in pm.get_source_plugins()):
+        return ''
+    return pid
+
+
+def get_plugin_source_state(self, plugin_id: str) -> dict:
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if pm is None or not plugin_id:
+        return {'connected': False}
+    return pm.get_source_state(plugin_id)
+
+
+def select_plugin_source(self, plugin_id: str):
+    if not self.cfg.get('user_plugins_enabled', False):
+        return
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if pm is None:
+        return
+    info = pm.get_plugin(plugin_id)
+    if info is None:
+        return
+    if hasattr(self, 'remote_mgr') and self.remote_mgr.is_remote_active:
+        self._select_local_target()
+    self.cfg['active_plugin_source'] = plugin_id
+    if hasattr(self, '_persist_settings'):
+        self._persist_settings()
+    if hasattr(self, '_show_toast'):
+        self._show_toast(f"{info.icon} {info.name}")
+
+
+def dispatch_plugin_command(self, action: str, value=None, plugin_id: str = ''):
+    pid = plugin_id or active_plugin_source_id(self)
+    pm = getattr(self, '_user_plugin_mgr', None)
+    if not pid or pm is None:
+        return False
+
+    def _done(ok: bool, msg: str):
+        if msg and hasattr(self, '_show_toast'):
+            self._show_toast(msg)
+        elif not ok and hasattr(self, '_show_toast'):
+            tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+            self._show_toast(tr('Ошибка команды плагина'))
+
+    return pm.dispatch_command(pid, action, value, callback=_done)

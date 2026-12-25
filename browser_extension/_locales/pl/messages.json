@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Kod parowania"
+  },
+  "codePlaceholder": {
+    "message": "Kod (pusty: parowanie jednym kliknięciem)"
+  },
+  "pairButton": {
+    "message": "Sparuj tę kartę"
+  },
+  "disconnectButton": {
+    "message": "Rozłącz"
+  },
+  "nativePermission": {
+    "message": "Brak uprawnień Native. Wpisz kod NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Otwórz konfigurację przeglądarki w NatHUD i spróbuj ponownie lub podaj kod."
+  },
+  "invalidCode": {
+    "message": "Otwórz kartę HTTPS z multimediami i wpisz poprawny kod."
+  },
+  "pairFailed": {
+    "message": "Nie udało się sparować dokumentu. Odśwież kartę i spróbuj ponownie."
+  },
+  "paired": {
+    "message": "Zażądano połączenia. Sprawdź połączenie w NatHUD."
+  },
+  "disconnected": {
+    "message": "Rozłączono i cofnięto dostęp."
+  },
+  "disconnectLocal": {
+    "message": "Rozłączono lokalnie; zatrzymaj most w NatHUD, aby cofnąć dostęp."
+  },
+  "connected": {
+    "message": "Połączono z NatHUD."
+  },
+  "modeAuto": {
+    "message": "Auto-wybór"
+  },
+  "modePin": {
+    "message": "Przypnij"
+  },
+  "manualSummary": {
+    "message": "Ręczny kod parowania"
+  },
+  "mediaTabsSummary": {
+    "message": "Otwarte karty multimedialne"
+  },
+  "noMediaTabs": {
+    "message": "Brak otwartych kart HTTPS z multimediami."
+  },
+  "autoSitesSummary": {
+    "message": "Automatyczne przełączanie stron"
+  },
+  "autoSitesHint": {
+    "message": "YouTube działa domyślnie. Włącz dodatkowe serwisy:"
+  },
+  "modeGroupLabel": {
+    "message": "Tryb parowania"
+  },
+  "statusDisconnected": {
+    "message": "Rozłączono"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD nie działa - uruchom aplikację"
+  },
+  "nativeConnectBtn": {
+    "message": "Połącz automatycznie"
+  },
+  "nativeSetupHint": {
+    "message": "PPM na NatHUD → Przeglądarka: konfiguruj połączenie"
+  },
+  "rateLabel": {
+    "message": "★ Oceń"
+  },
+  "rateTitle": {
+    "message": "Oceń w Chrome Web Store"
+  }
+}

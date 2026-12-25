@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Código de pareamento"
+  },
+  "codePlaceholder": {
+    "message": "Código (vazio: emparelhar com um clique)"
+  },
+  "pairButton": {
+    "message": "Parear esta aba"
+  },
+  "disconnectButton": {
+    "message": "Desconectar"
+  },
+  "nativePermission": {
+    "message": "Conexão nativa não permitida. Digite o código do NatHUD."
+  },
+  "nativeNotReady": {
+    "message": "Abra a configuração do navegador no NatHUD e tente novamente ou insira o código."
+  },
+  "invalidCode": {
+    "message": "Abra uma aba HTTPS de mídia e digite um código válido."
+  },
+  "pairFailed": {
+    "message": "Não foi possível parear o documento. Recarregue e tente novamente."
+  },
+  "paired": {
+    "message": "Vinculação solicitada. Verifique a conexão no NatHUD."
+  },
+  "disconnected": {
+    "message": "Desconectado e revogado."
+  },
+  "disconnectLocal": {
+    "message": "Desconectado localmente; pare a ponte no NatHUD para revogar o acesso."
+  },
+  "connected": {
+    "message": "Conectado ao NatHUD."
+  },
+  "modeAuto": {
+    "message": "Auto-seguir"
+  },
+  "modePin": {
+    "message": "Fixar aba"
+  },
+  "manualSummary": {
+    "message": "Código manual"
+  },
+  "mediaTabsSummary": {
+    "message": "Guias de mídia abertas"
+  },
+  "noMediaTabs": {
+    "message": "Nenhuma guia de mídia HTTPS aberta."
+  },
+  "autoSitesSummary": {
+    "message": "Seguir sites de música e vídeo"
+  },
+  "autoSitesHint": {
+    "message": "YouTube funciona por padrão. Ative outros sites compatíveis:"
+  },
+  "modeGroupLabel": {
+    "message": "Modo de pareamento"
+  },
+  "statusDisconnected": {
+    "message": "Desconectado"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD não está em execução - inicie o app"
+  },
+  "nativeConnectBtn": {
+    "message": "Conectar automaticamente"
+  },
+  "nativeSetupHint": {
+    "message": "Botão direito no NatHUD → Navegador: configurar conexão"
+  },
+  "rateLabel": {
+    "message": "★ Avaliar"
+  },
+  "rateTitle": {
+    "message": "Avaliar na Chrome Web Store"
+  }
+}

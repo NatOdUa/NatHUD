@@ -1,0 +1,15 @@
+{
+  "name": "Custom (Пользовательская)",
+  "bg": "#14141e",
+  "surface": "#1b1c2b",
+  "border": "#2c2e47",
+  "accent": "#64b5f6",
+  "accent_sec": "#ba68c8",
+  "accent_alt": "#e57373",
+  "text": "#e1e2ec",
+  "text_muted": "#6b728d",
+  "btn_bg": "#222438",
+  "btn_border": "#2d304a",
+  "btn_hover": "#2d314d",
+  "play_text": "#0a0b12"
+}
