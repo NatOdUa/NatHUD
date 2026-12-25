@@ -1,0 +1,44 @@
+# Local runtime/build outputs — never ship these in a source archive.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+installer/Output/
+*.exe
+*.dll
+*.pdb
+*.pyinstaller
+*.log
+*.log.*
+logs/
+crash_debug.log
+
+# Per-user state and credentials (templates remain versionable).
+config.json
+config_*.json
+*.invalid-*
+*.lock
+*.wake
+profile/
+profile_*/
+lyrics_cache/
+ua.od.nat.nathud.json
+ua.od.nat.nathud.scope
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local editor / OS metadata.
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

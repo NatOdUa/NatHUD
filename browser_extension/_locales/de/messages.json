@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Kopplungscode"
+  },
+  "codePlaceholder": {
+    "message": "Code (leer: Ein-Klick-Kopplung)"
+  },
+  "pairButton": {
+    "message": "Diesen Tab koppeln"
+  },
+  "disconnectButton": {
+    "message": "Trennen"
+  },
+  "nativePermission": {
+    "message": "Native-Verbindung nicht erlaubt. NatHUD-Code eingeben."
+  },
+  "nativeNotReady": {
+    "message": "Öffnen Sie die Browsereinrichtung in NatHUD und versuchen Sie es erneut oder geben Sie den Code ein."
+  },
+  "invalidCode": {
+    "message": "HTTPS-Medientab öffnen und gültigen Code eingeben."
+  },
+  "pairFailed": {
+    "message": "Dokument nicht gekoppelt. Tab neu laden und erneut versuchen."
+  },
+  "paired": {
+    "message": "Kopplung angefordert. Verbindung in NatHUD prüfen."
+  },
+  "disconnected": {
+    "message": "Getrennt und widerrufen."
+  },
+  "disconnectLocal": {
+    "message": "Lokal getrennt; Bridge in NatHUD stoppen, um Zugriff zu widerrufen."
+  },
+  "connected": {
+    "message": "Mit NatHUD verbunden."
+  },
+  "modeAuto": {
+    "message": "Auto-Folgen"
+  },
+  "modePin": {
+    "message": "Tab fixieren"
+  },
+  "manualSummary": {
+    "message": "Manueller Kopplungscode"
+  },
+  "mediaTabsSummary": {
+    "message": "Geöffnete Medien-Tabs"
+  },
+  "noMediaTabs": {
+    "message": "Keine offenen HTTPS-Medien-Tabs."
+  },
+  "autoSitesSummary": {
+    "message": "Auto-Follow für Musik & Video"
+  },
+  "autoSitesHint": {
+    "message": "YouTube funktioniert standardmäßig. Aktiviere weitere Dienste:"
+  },
+  "modeGroupLabel": {
+    "message": "Kopplungsmodus"
+  },
+  "statusDisconnected": {
+    "message": "Getrennt"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD läuft nicht - App starten"
+  },
+  "nativeConnectBtn": {
+    "message": "Automatisch verbinden"
+  },
+  "nativeSetupHint": {
+    "message": "Rechtsklick auf NatHUD → Browser: Verbindung einrichten"
+  },
+  "rateLabel": {
+    "message": "★ Bewerten"
+  },
+  "rateTitle": {
+    "message": "Im Chrome Web Store bewerten"
+  }
+}

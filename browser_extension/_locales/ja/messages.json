@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "ペアリングコード"
+  },
+  "codePlaceholder": {
+    "message": "コード（空欄：ワンクリックペアリング）"
+  },
+  "pairButton": {
+    "message": "このタブをペアリング"
+  },
+  "disconnectButton": {
+    "message": "切断"
+  },
+  "nativePermission": {
+    "message": "Native 接続が許可されていません。NatHUD コードを入力してください。"
+  },
+  "nativeNotReady": {
+    "message": "NatHUD のブラウザー設定を開き、再試行するかコードを入力してください。"
+  },
+  "invalidCode": {
+    "message": "HTTPS メディアタブを開き、有効なコードを入力してください。"
+  },
+  "pairFailed": {
+    "message": "ペアリングできませんでした。再読み込みして再試行してください。"
+  },
+  "paired": {
+    "message": "ペアリングを要求しました。NatHUD で接続を確認してください。"
+  },
+  "disconnected": {
+    "message": "切断し、アクセスを取り消しました。"
+  },
+  "disconnectLocal": {
+    "message": "ローカルで切断しました。NatHUD のブリッジを停止してアクセスを取り消してください。"
+  },
+  "connected": {
+    "message": "NatHUD に接続しました。"
+  },
+  "modeAuto": {
+    "message": "自動追従"
+  },
+  "modePin": {
+    "message": "タブ固定"
+  },
+  "manualSummary": {
+    "message": "手動ペアリングコード"
+  },
+  "mediaTabsSummary": {
+    "message": "開いているメディアタブ"
+  },
+  "noMediaTabs": {
+    "message": "開いている HTTPS メディアタブはありません。"
+  },
+  "autoSitesSummary": {
+    "message": "音楽・動画サイトの自動追従"
+  },
+  "autoSitesHint": {
+    "message": "YouTube は初期状態で対応。自動切替するサイトを有効化："
+  },
+  "modeGroupLabel": {
+    "message": "ペアリングモード"
+  },
+  "statusDisconnected": {
+    "message": "未接続"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD が起動していません - アプリを起動してください"
+  },
+  "nativeConnectBtn": {
+    "message": "自動で接続"
+  },
+  "nativeSetupHint": {
+    "message": "NatHUD を右クリック → ブラウザー: 接続を設定"
+  },
+  "rateLabel": {
+    "message": "★ 評価"
+  },
+  "rateTitle": {
+    "message": "Chrome ウェブストアで評価する"
+  }
+}

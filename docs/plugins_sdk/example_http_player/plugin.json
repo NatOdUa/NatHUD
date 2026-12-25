@@ -1,0 +1,24 @@
+{
+  "id": "example_http_player",
+  "name": "Example HTTP Player",
+  "version": "1.0.0",
+  "description": "Clean stdlib template connecting NatHUD to any local HTTP JSON player API.",
+  "icon": "🧩",
+  "provides_source": true,
+  "settings": [
+    {
+      "key": "url",
+      "label": "Server URL",
+      "type": "url",
+      "default": "http://127.0.0.1:29190",
+      "placeholder": "http://127.0.0.1:29190"
+    },
+    {
+      "key": "token",
+      "label": "Bearer Token",
+      "type": "str",
+      "secret": true,
+      "placeholder": "Optional API token"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Preserve the exact verified support payload on Windows and in git archive.
+nat_support_assets/*.json -text
+nat_support_assets/qr/*.png binary
+*.png binary
+*.ico binary
+*.patch text eol=lf

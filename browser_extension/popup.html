@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<title>NatHUD Browser Bridge</title>
+<style>
+:root {
+  color-scheme: dark light;
+  --bg: #14171f;
+  --surface: #1b202b;
+  --surface-alt: #0f1218;
+  --border: #2b3242;
+  --text: #e6eaf2;
+  --text-strong: #ffffff;
+  --muted: #8c96a8;
+  --accent: #3464c2;
+  --accent-ring: #4777ce;
+  --accent-text: #9cc0ff;
+  --ok: #22c55e;
+  --ok-bg: #162920;
+  --warn: #f59e0b;
+  --warn-bg: #2a2112;
+  --scroll-track: #14171f;
+  --scroll-thumb: #394257;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-alt: #eef2f8;
+    --border: #d4dce8;
+    --text: #161b26;
+    --text-strong: #0b0f19;
+    --muted: #5a6578;
+    --accent: #2563eb;
+    --accent-ring: #1d4ed8;
+    --accent-text: #1d4ed8;
+    --ok: #16a34a;
+    --ok-bg: #eaf9ef;
+    --warn: #d97706;
+    --warn-bg: #fef5e7;
+    --scroll-track: #e8edf5;
+    --scroll-thumb: #b4bfd2;
+  }
+}
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg: light-dark(#f4f6fb, #14171f);
+    --surface: light-dark(#ffffff, #1b202b);
+    --surface-alt: light-dark(#eef2f8, #0f1218);
+    --border: light-dark(#d4dce8, #2b3242);
+    --text: light-dark(#161b26, #e6eaf2);
+    --text-strong: light-dark(#0b0f19, #ffffff);
+    --muted: light-dark(#5a6578, #8c96a8);
+    --accent: light-dark(#2563eb, #3464c2);
+    --accent-ring: light-dark(#1d4ed8, #4777ce);
+    --accent-text: light-dark(#1d4ed8, #9cc0ff);
+    --ok: light-dark(#16a34a, #22c55e);
+    --ok-bg: light-dark(#eaf9ef, #162920);
+    --warn: light-dark(#d97706, #f59e0b);
+    --warn-bg: light-dark(#fef5e7, #2a2112);
+    --scroll-track: light-dark(#e8edf5, #14171f);
+    --scroll-thumb: light-dark(#b4bfd2, #394257);
+  }
+}
+:root {
+  accent-color: var(--accent);
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+@supports not (scrollbar-color: auto) {
+  .tabs-list::-webkit-scrollbar { width: 8px; }
+  .tabs-list::-webkit-scrollbar-track { background: var(--scroll-track); }
+  .tabs-list::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { font: 13px/1.38 'Segoe UI', system-ui, sans-serif; width: 336px; margin: 0; padding: 11px 12px; background: var(--bg); color: var(--text); }
+.hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.hdr-left { display: flex; align-items: center; gap: 8px; }
+.hdr-left img { width: 20px; height: 20px; border-radius: 5px; display: block; }
+.title { font-weight: 700; font-size: 13.5px; color: var(--text-strong); }
+.ver { font-size: 11px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 1px 7px; border-radius: 999px; }
+.status-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.status-top { display: flex; align-items: center; gap: 7px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
+.dot.is-on { background: var(--ok); }
+.dot.is-warn { background: var(--warn); }
+p#status { margin: 0; flex: 1; font-size: 12px; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
+.pill { font-size: 10.5px; color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+.tab-sub { margin: 4px 0 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.native-banner { margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--warn); background: var(--warn-bg); }
+.native-banner[hidden] { display: none; }
+.native-banner .hint { margin: 4px 0 0; color: var(--text); }
+.mode { display: flex; gap: 6px; margin-bottom: 6px; }
+.mode button { flex: 1; padding: 5px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--muted); cursor: pointer; }
+.mode button.active { background: var(--accent); border-color: var(--accent-ring); color: #ffffff; font-weight: 600; }
+.actions-row { display: flex; gap: 6px; margin-bottom: 4px; }
+button.primary { background: var(--accent); color: #ffffff; border: none; border-radius: 7px; font-weight: 600; cursor: pointer; padding: 7px 10px; font-size: 12px; flex: 1.45; white-space: nowrap; }
+button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 7px; cursor: pointer; padding: 7px 10px; font-size: 12px; flex: 1; white-space: nowrap; }
+button.compact-btn { width: 100%; padding: 6px 8px; font-size: 12px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+input { width: 100%; margin: 4px 0 0; padding: 7px 9px; background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+details { margin-top: 7px; border-top: 1px solid var(--border); padding-top: 6px; }
+summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 600; user-select: none; }
+label { display: block; margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+.tabs-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; max-height: 120px; overflow-y: auto; }
+.tab-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; text-align: left; padding: 5px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.tab-item:hover { border-color: var(--accent-ring); }
+.tab-item.active { border-color: var(--ok); background: var(--ok-bg); color: var(--text-strong); }
+.tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tab-host { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+.sites-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+.site-toggle { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); font-size: 11px; color: var(--text); cursor: pointer; margin: 0; }
+.site-toggle input { width: auto; margin: 0; }
+p.hint { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+.footer-links { display: inline-flex; align-items: center; gap: 10px; }
+.footer-link { color: var(--accent-text); text-decoration: none; font-weight: 600; }
+.footer-link:hover { text-decoration: underline; }
+.muted-link { color: var(--muted); font-weight: 500; }
+.footer-link[hidden] { display: none; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="hdr-left"><img src="icons/icon-32.png" alt=""> <span class="title">NatHUD Browser Bridge</span></div>
+  <span id="versionLabel" class="ver">1.0.0</span>
+</div>
+<div id="statusCard" class="status-card">
+  <div class="status-top">
+    <span id="statusDot" class="dot" aria-hidden="true"></span>
+    <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <span id="statusPill" class="pill">Auto · :51839</span>
+  </div>
+  <p id="pairedTabInfo" class="tab-sub" hidden></p>
+</div>
+<div id="nativeBanner" class="native-banner" hidden>
+  <button id="nativeSetupBtn" type="button" class="primary compact-btn" data-message="nativeConnectBtn">Connect automatically</button>
+  <p class="hint" data-message="nativeSetupHint">Right-click NatHUD → Browser: setup connection</p>
+</div>
+<div class="mode" role="group" aria-label="Pairing mode" data-message-aria="modeGroupLabel">
+  <button id="modeAuto" type="button" data-message="modeAuto">Auto</button>
+  <button id="modePin" type="button" data-message="modePin">Pin tab</button>
+</div>
+<div class="actions-row">
+  <button id="pair" type="button" class="primary" data-message="pairButton">Pair this tab</button>
+  <button id="stop" type="button" class="secondary" data-message="disconnectButton">Disconnect</button>
+</div>
+<details id="tabsSection">
+  <summary data-message="mediaTabsSummary">Open media tabs</summary>
+  <div id="mediaTabs" class="tabs-list"></div>
+</details>
+<details id="sitesSection">
+  <summary data-message="autoSitesSummary">Auto-follow music &amp; video sites</summary>
+  <p class="hint" data-message="autoSitesHint">YouTube works by default. Enable extra sites for automatic switching:</p>
+  <div id="sitePerms" class="sites-grid"></div>
+</details>
+<details>
+  <summary data-message="manualSummary">Manual pairing code</summary>
+  <label for="token" data-message="codeLabel">Pairing code</label>
+  <input id="token" type="password" autocomplete="off" spellcheck="false">
+</details>
+<footer class="footer">
+  <a class="footer-link muted-link" href="https://github.com/NatOdUa/NatHUD" target="_blank" rel="noopener noreferrer">NAT</a>
+  <span class="footer-links">
+    <a id="rateLink" class="footer-link" hidden target="_blank" rel="noopener noreferrer" data-message="rateLabel">★ Rate</a>
+  </span>
+</footer>
+<script src="popup.js"></script>
+</body>
+</html>

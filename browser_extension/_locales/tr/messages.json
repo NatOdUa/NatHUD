@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "Eşleştirme kodu"
+  },
+  "codePlaceholder": {
+    "message": "Kod (boş: tek tıkla eşleştirme)"
+  },
+  "pairButton": {
+    "message": "Bu sekmeyi eşleştir"
+  },
+  "disconnectButton": {
+    "message": "Bağlantıyı kes"
+  },
+  "nativePermission": {
+    "message": "Native bağlantısına izin verilmedi. NatHUD kodunu girin."
+  },
+  "nativeNotReady": {
+    "message": "NatHUD’da tarayıcı ayarını açın ve yeniden deneyin veya kodu girin."
+  },
+  "invalidCode": {
+    "message": "HTTPS medya sekmesi açın ve geçerli kod girin."
+  },
+  "pairFailed": {
+    "message": "Belge eşleştirilemedi. Yenileyip tekrar deneyin."
+  },
+  "paired": {
+    "message": "Eşleştirme istendi. Bağlantıyı NatHUD’da kontrol edin."
+  },
+  "disconnected": {
+    "message": "Bağlantı kesildi, erişim iptal edildi."
+  },
+  "disconnectLocal": {
+    "message": "Yerel bağlantı kesildi; erişimi iptal etmek için NatHUD köprüsünü durdurun."
+  },
+  "connected": {
+    "message": "NatHUD’a bağlandı."
+  },
+  "modeAuto": {
+    "message": "Otomatik"
+  },
+  "modePin": {
+    "message": "Sabitle"
+  },
+  "manualSummary": {
+    "message": "Manuel eşleştirme kodu"
+  },
+  "mediaTabsSummary": {
+    "message": "Açık medya sekmeleri"
+  },
+  "noMediaTabs": {
+    "message": "Açık HTTPS medya sekmesi yok."
+  },
+  "autoSitesSummary": {
+    "message": "Müzik ve video sitelerini otomatik izle"
+  },
+  "autoSitesHint": {
+    "message": "YouTube varsayılan olarak çalışır. Ek siteleri etkinleştirin:"
+  },
+  "modeGroupLabel": {
+    "message": "Eşleştirme modu"
+  },
+  "statusDisconnected": {
+    "message": "Bağlı değil"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD çalışmıyor - uygulamayı başlatın"
+  },
+  "nativeConnectBtn": {
+    "message": "Otomatik bağlan"
+  },
+  "nativeSetupHint": {
+    "message": "NatHUD sağ tık → Tarayıcı: bağlantıyı kur"
+  },
+  "rateLabel": {
+    "message": "★ Puanla"
+  },
+  "rateTitle": {
+    "message": "Chrome Web Store’da puanla"
+  }
+}

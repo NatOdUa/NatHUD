@@ -1,0 +1,80 @@
+{
+  "codeLabel": {
+    "message": "配对码"
+  },
+  "codePlaceholder": {
+    "message": "代码（留空：一键配对）"
+  },
+  "pairButton": {
+    "message": "配对此标签页"
+  },
+  "disconnectButton": {
+    "message": "断开连接"
+  },
+  "nativePermission": {
+    "message": "未允许原生连接。请输入 NatHUD 配对码。"
+  },
+  "nativeNotReady": {
+    "message": "打开 NatHUD 中的浏览器设置，然后重试或输入代码。"
+  },
+  "invalidCode": {
+    "message": "打开 HTTPS 媒体标签页并输入有效配对码。"
+  },
+  "pairFailed": {
+    "message": "无法配对文档。请重新加载后重试。"
+  },
+  "paired": {
+    "message": "已请求配对。请在 NatHUD 中检查连接。"
+  },
+  "disconnected": {
+    "message": "已断开并撤销访问。"
+  },
+  "disconnectLocal": {
+    "message": "已在本地断开；请在 NatHUD 中停止桥接以撤销访问。"
+  },
+  "connected": {
+    "message": "已连接到 NatHUD。"
+  },
+  "modeAuto": {
+    "message": "自动切换"
+  },
+  "modePin": {
+    "message": "固定标签"
+  },
+  "manualSummary": {
+    "message": "手动配对码"
+  },
+  "mediaTabsSummary": {
+    "message": "已打开的媒体标签页"
+  },
+  "noMediaTabs": {
+    "message": "未发现已打开的 HTTPS 媒体标签页。"
+  },
+  "autoSitesSummary": {
+    "message": "自动跟随音乐与视频网站"
+  },
+  "autoSitesHint": {
+    "message": "YouTube 默认可用。启用更多网站以自动切换："
+  },
+  "modeGroupLabel": {
+    "message": "配对模式"
+  },
+  "statusDisconnected": {
+    "message": "未连接"
+  },
+  "hudNotRunning": {
+    "message": "NatHUD 未运行 - 请先启动应用"
+  },
+  "nativeConnectBtn": {
+    "message": "自动连接"
+  },
+  "nativeSetupHint": {
+    "message": "右键 NatHUD → 浏览器：配置连接"
+  },
+  "rateLabel": {
+    "message": "★ 评分"
+  },
+  "rateTitle": {
+    "message": "在 Chrome 应用商店评分"
+  }
+}
