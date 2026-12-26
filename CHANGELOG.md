@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.31.4] - 2026-12-27
+
+### Added
+- **Optional Left-Click Action (`left_click_action`, `hud_actions.py`, `hud_settings.py`, `nathud.pyw`):** Added a separate **Settings → Mouse → Left click on HUD (short)** setting (`Default (drag window)` / `Previous track` / `Next track` / `Play / Pause`). Short LMB clicks on empty HUD areas or title trigger the chosen action (works in taskbar and locked-position modes too) without affecting buttons, sliders, cover-art toggle, dragging past `startDragDistance()`, modifiers, or double-click presets. Pairs cleanly with `Right click on HUD → Next track` for LMB-prev / RMB-next control. Translated across all 12 languages (`852` exact keys, `0` RU flags).
+
 ## [2.31.3] - 2026-12-26
 
 ### Fixed

@@ -1058,6 +1058,7 @@ class HudSettings:
         for label,key,lo,hi,default in [('Громкость, %','wheel_volume_step',1,10,5),('Прозрачность, %','wheel_opacity_step',1,10,5),('Перемотка, сек','wheel_seek_step',1,60,5)]: spin('Мышь',label,key,lo,hi,default)
         for label,key in [('Ctrl + ЛКМ/ПКМ — предыдущий/следующий','ctrl_mouse_nav'),('Боковые кнопки мыши — пред./след. трек','mouse_xbtn_nav'),('Ctrl + колесо — прозрачность','ctrl_wheel_opacity'),('Shift + колесо — перемотка','shift_wheel_seek'),('Ctrl + Alt + колесо — источник','ctrl_alt_wheel_source'),('Среднее нажатие + движение — перенос','middle_drag_move'),('Ctrl + среднее нажатие — mute','ctrl_middle_mute')]:
             cb=QCheckBox(); cb.setChecked(bool(self.cfg.get(key,True))); cb.toggled.connect(lambda checked,k=key:commit(k,checked)); forms['Мышь'].addRow(label,cb)
+        combo('Мышь','Левая кнопка по HUD (короткий клик)','left_click_action',[('Стандарт (перенос окна)','off'),('Предыдущий трек','prev'),('Следующий трек','next'),('Пауза / воспроизведение','play_pause')],'off')
         mid_cb=QComboBox()
         for _ml,_mv in [('Следующий источник','source'),('Следующий трек','next'),('Пауза / воспроизведение','play_pause'),('Отключить / включить звук','mute'),('Выключено','off')]: mid_cb.addItem(_ml,_mv)
         _cur_mid=__import__('hud_actions').resolve_middle_click_action(self.cfg)

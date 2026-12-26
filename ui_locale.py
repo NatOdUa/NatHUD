@@ -314,6 +314,8 @@ Feishin: точная сессия недоступна|Feishin: exact session u
 Средняя кнопка (короткий клик)|Middle click (short)
 Выключено|Off
 Правая кнопка по HUD|Right click on HUD
+Левая кнопка по HUD (короткий клик)|Left click on HUD (short)
+Стандарт (перенос окна)|Default (drag window)
 Меню настроек (стандарт)|Settings menu (default)
 Следующий трек (меню: Shift+ПКМ / трей)|Next track (menu: Shift+RMB / tray)
 Тайминги и всплывающие подсказки|Timings and popups

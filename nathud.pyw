@@ -325,7 +325,7 @@ DEFAULT_CONFIG = {
     "border_color_mode": "adaptive", "border_color_fixed": "#7aa2f7", "border_opacity": 80,
     "feedback_ms": 2500, "vol_badge_ms": 1500, "volume_osd_ms": 1800, "tooltip_delay_ms": 180, "pill_collapse_ms": 1200, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
     "double_click_mode": "off", "double_click_preset": [340,95], "double_click_alternate": [68,54],
-    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
+    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "left_click_action": "off", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
     "shift_wheel_seek": True, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
     "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,
@@ -765,7 +765,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._ab_loop = ABLoopController()
         self._current_lyrics = ""
         self._drag_pos = None
-        self._left_drag_moved = False
+        self._left_drag_moved = False; self._left_click_armed = False
         self._left_press_origin = None
         self._is_cube = self.cfg.get('is_cube', False)
         self._temp_status = None
@@ -2403,12 +2403,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._on_prev_clicked()
                 e.accept()
                 return
-            if not getattr(self, 'lock_position', False) and not self._taskbar_widget_active():
-                self._drag_pos = e.globalPosition().toPoint() - self.pos()
-                self._left_press_origin = e.globalPosition().toPoint()
-                self._left_drag_moved = False
-            else:
-                self._drag_pos = None
+            if __import__('hud_actions').handle_left_press(self, e): return
         elif e.button() == Qt.MouseButton.RightButton:
             if has_ctrl and self.cfg.get('ctrl_mouse_nav', True):
                 self._suppress_next_context_menu = True; self._on_next_clicked(); e.accept(); return
@@ -2426,31 +2421,17 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
     def mouseMoveEvent(self, e):
         if getattr(self, '_custom_editor_step', 0) == 2: e.accept(); return
-        if getattr(self, 'lock_position', False) or self._taskbar_widget_active():
-            super().mouseMoveEvent(e)
-            return
-        if self._drag_pos is not None and (e.buttons() & Qt.MouseButton.LeftButton):
-            cursor = e.globalPosition().toPoint()
-            if not self._left_drag_moved and (cursor - self._left_press_origin).manhattanLength() < QApplication.startDragDistance():
-                return
-            self._left_drag_moved = True
-            if getattr(self, '_docked_side', None): self._clear_dock()
-            self.move(self._snap_drag_position(cursor - self._drag_pos, cursor))
+        if __import__('hud_actions').handle_left_move(self, e): pass
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
-            moved = self._drag_pos is not None and self._left_drag_moved and not self.lock_position
-            self._drag_pos = None
-            self._left_drag_moved = False
-            if moved:
-                if hasattr(self, '_persist_timer'): self._persist_timer.stop()
-                self._check_edge_dock(e.globalPosition().toPoint())
-                self._persist_geometry()
+            if __import__('hud_actions').handle_left_release(self, e): return
         super().mouseReleaseEvent(e)
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
+            self._left_click_armed = False
             if e.modifiers() == Qt.KeyboardModifier.NoModifier and not getattr(self,'lock_size',False) and not self._taskbar_widget_active():
                 target=next_preset(self.width(),self.height(),self.cfg.get('double_click_mode','off'),self.cfg.get('double_click_preset'),self.cfg.get('double_click_alternate'))
                 if target: self._set_preset_size(*target)

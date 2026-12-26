@@ -257,6 +257,106 @@ class TestV230MouseAndTimings(unittest.TestCase):
         self.assertFalse(hud_actions.should_right_click_next(ctrl, Qt.KeyboardModifier.ShiftModifier))
         self.assertFalse(hud_actions.should_right_click_next(ctrl, Qt.KeyboardModifier.ControlModifier))
 
+    def test_left_click_action_short_click_drag_taskbar_and_modifiers(self):
+        import config_support
+        from qt_compat.QtCore import QPoint, Qt
+        from qt_compat.QtWidgets import QApplication
+
+        defaults = {'left_click_action': 'off'}
+        for val in ('off', 'prev', 'next', 'play_pause'):
+            self.assertEqual(config_support.normalize_config({'left_click_action': val}, defaults)['left_click_action'], val)
+        self.assertEqual(config_support.normalize_config({'left_click_action': 'bad'}, defaults)['left_click_action'], 'off')
+
+        class _Ev:
+            def __init__(self, x, y, mods=Qt.KeyboardModifier.NoModifier, buttons=Qt.MouseButton.LeftButton):
+                self._pt = QPoint(x, y)
+                self._mods = mods
+                self._buttons = buttons
+                self.accepted = False
+            def modifiers(self): return self._mods
+            def buttons(self): return self._buttons
+            def globalPosition(self):
+                pt = self._pt
+                return NS(toPoint=lambda: pt)
+            def accept(self): self.accepted = True
+
+        def _make_ctrl(action='prev', locked=False, taskbar=False, step=0):
+            return NS(
+                cfg={'left_click_action': action},
+                lock_position=locked,
+                _custom_editor_step=step,
+                _docked_side=None,
+                _drag_pos=None,
+                _left_drag_moved=False,
+                _left_press_origin=None,
+                _left_click_armed=False,
+                _taskbar_widget_active=lambda: taskbar,
+                pos=lambda: QPoint(100, 100),
+                _clear_dock=Mock(),
+                _snap_drag_position=lambda p, _c: p,
+                move=Mock(),
+                _check_edge_dock=Mock(),
+                _persist_geometry=Mock(),
+                _persist_timer=NS(stop=Mock()),
+                _on_prev_clicked=Mock(),
+                _on_next_clicked=Mock(),
+                _toggle_play_pause=Mock(),
+            )
+
+        # Direct dispatch
+        for act, attr in (('prev', '_on_prev_clicked'), ('next', '_on_next_clicked'), ('play_pause', '_toggle_play_pause')):
+            c = _make_ctrl(action=act)
+            self.assertTrue(hud_actions.run_left_click_action(c))
+            getattr(c, attr).assert_called_once()
+        self.assertFalse(hud_actions.run_left_click_action(_make_ctrl(action='off')))
+
+        # Short click triggers in normal mode and taskbar/locked mode
+        for locked, taskbar in ((False, False), (True, False), (False, True)):
+            c = _make_ctrl(action='prev', locked=locked, taskbar=taskbar)
+            ep = _Ev(200, 200)
+            self.assertTrue(hud_actions.handle_left_press(c, ep))
+            self.assertTrue(ep.accepted)
+            self.assertTrue(c._left_click_armed)
+            er = _Ev(201, 200, buttons=Qt.MouseButton.NoButton)
+            self.assertTrue(hud_actions.handle_left_release(c, er))
+            self.assertTrue(er.accepted)
+            c._on_prev_clicked.assert_called_once()
+
+        # Drag past startDragDistance cancels left_click_action and moves window
+        dist = max(12, QApplication.startDragDistance() + 2)
+        c = _make_ctrl(action='prev')
+        self.assertTrue(hud_actions.handle_left_press(c, _Ev(200, 200)))
+        self.assertTrue(hud_actions.handle_left_move(c, _Ev(200 + dist, 200)))
+        self.assertFalse(c._left_click_armed)
+        c.move.assert_called_once()
+        self.assertFalse(hud_actions.handle_left_release(c, _Ev(200 + dist, 200, buttons=Qt.MouseButton.NoButton)))
+        c._on_prev_clicked.assert_not_called()
+        c._persist_geometry.assert_called_once()
+
+        # Off mode leaves press unhandled (normal drag still works)
+        c = _make_ctrl(action='off')
+        self.assertFalse(hud_actions.handle_left_press(c, _Ev(200, 200)))
+        self.assertFalse(c._left_click_armed)
+        self.assertIsNotNone(c._drag_pos)
+
+        # Modifiers & custom editor step 2 do not trigger action
+        for mod in (Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.ControlModifier):
+            c = _make_ctrl(action='prev')
+            self.assertFalse(hud_actions.handle_left_press(c, _Ev(200, 200, mods=mod)))
+            self.assertFalse(hud_actions.handle_left_release(c, _Ev(200, 200, mods=mod, buttons=Qt.MouseButton.NoButton)))
+            c._on_prev_clicked.assert_not_called()
+
+        c = _make_ctrl(action='prev', step=2)
+        hud_actions.handle_left_press(c, _Ev(200, 200))
+        self.assertFalse(hud_actions.handle_left_release(c, _Ev(200, 200, buttons=Qt.MouseButton.NoButton)))
+        c._on_prev_clicked.assert_not_called()
+
+        # Cursor jump on release without move event also suppresses action
+        c = _make_ctrl(action='prev')
+        hud_actions.handle_left_press(c, _Ev(200, 200))
+        self.assertFalse(hud_actions.handle_left_release(c, _Ev(200 + dist, 200, buttons=Qt.MouseButton.NoButton)))
+        c._on_prev_clicked.assert_not_called()
+
     def test_timings_clamping_and_live_tooltip_update(self):
         import config_support
         import hud_geometry
@@ -294,6 +394,8 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Средняя кнопка (короткий клик)',
             'Выключено',
             'Правая кнопка по HUD',
+            'Левая кнопка по HUD (короткий клик)',
+            'Стандарт (перенос окна)',
             'Меню настроек (стандарт)',
             'Следующий трек (меню: Shift+ПКМ / трей)',
             'Тайминги и всплывающие подсказки',

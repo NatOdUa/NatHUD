@@ -765,6 +765,104 @@ def run_middle_click_action(self) -> bool:
     return False
 
 
+def resolve_left_click_action(cfg) -> str:
+    val = cfg.get('left_click_action')
+    return val if val in ('off', 'prev', 'next', 'play_pause') else 'off'
+
+
+def run_left_click_action(self) -> bool:
+    act = resolve_left_click_action(self.cfg)
+    if act == 'prev':
+        self._on_prev_clicked()
+        return True
+    if act == 'next':
+        self._on_next_clicked()
+        return True
+    if act == 'play_pause':
+        self._toggle_play_pause()
+        return True
+    return False
+
+
+def handle_left_press(self, e) -> bool:
+    from qt_compat.QtCore import Qt
+    mods = e.modifiers()
+    gpos = e.globalPosition().toPoint()
+    self._left_press_origin = gpos
+    self._left_drag_moved = False
+    self._left_click_armed = (
+        mods == Qt.KeyboardModifier.NoModifier
+        and resolve_left_click_action(self.cfg) != 'off'
+    )
+    if not getattr(self, 'lock_position', False) and not self._taskbar_widget_active():
+        self._drag_pos = gpos - self.pos()
+    else:
+        self._drag_pos = None
+    if self._left_click_armed:
+        e.accept()
+        return True
+    return False
+
+
+def _drag_threshold() -> int:
+    from qt_compat.QtWidgets import QApplication
+    return QApplication.startDragDistance() if QApplication.instance() is not None else 10
+
+
+def handle_left_move(self, e) -> bool:
+    from qt_compat.QtCore import Qt
+    has_left = bool(e.buttons() & Qt.MouseButton.LeftButton)
+    thresh = _drag_threshold()
+    if getattr(self, '_left_click_armed', False) and has_left:
+        origin = getattr(self, '_left_press_origin', None)
+        if origin is not None and (e.globalPosition().toPoint() - origin).manhattanLength() >= thresh:
+            self._left_click_armed = False
+    if getattr(self, 'lock_position', False) or self._taskbar_widget_active():
+        return False
+    drag_pos = getattr(self, '_drag_pos', None)
+    if drag_pos is not None and has_left:
+        cursor = e.globalPosition().toPoint()
+        origin = getattr(self, '_left_press_origin', cursor)
+        if not getattr(self, '_left_drag_moved', False) and (cursor - origin).manhattanLength() < thresh:
+            return True
+        self._left_drag_moved = True
+        self._left_click_armed = False
+        if getattr(self, '_docked_side', None):
+            self._clear_dock()
+        self.move(self._snap_drag_position(cursor - drag_pos, cursor))
+        return True
+    return False
+
+
+def handle_left_release(self, e) -> bool:
+    from qt_compat.QtCore import Qt
+    armed = bool(getattr(self, '_left_click_armed', False))
+    origin = getattr(self, '_left_press_origin', None)
+    moved = (
+        getattr(self, '_drag_pos', None) is not None
+        and bool(getattr(self, '_left_drag_moved', False))
+        and not getattr(self, 'lock_position', False)
+    )
+    self._left_click_armed = False
+    self._drag_pos = None
+    self._left_drag_moved = False
+    self._left_press_origin = None
+    if moved:
+        if hasattr(self, '_persist_timer'):
+            self._persist_timer.stop()
+        self._check_edge_dock(e.globalPosition().toPoint())
+        self._persist_geometry()
+        return False
+    if armed and getattr(self, '_custom_editor_step', 0) != 2 and e.modifiers() == Qt.KeyboardModifier.NoModifier:
+        if origin is not None and hasattr(e, 'globalPosition'):
+            if (e.globalPosition().toPoint() - origin).manhattanLength() >= _drag_threshold():
+                return False
+        if run_left_click_action(self):
+            e.accept()
+            return True
+    return False
+
+
 def should_right_click_next(self, mods) -> bool:
     from qt_compat.QtCore import Qt
     return self.cfg.get('right_click_action', 'menu') == 'next' and mods == Qt.KeyboardModifier.NoModifier
