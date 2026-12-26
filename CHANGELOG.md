@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.31.1] - 2026-12-26
+
+### Fixed & Polished
+- **No Nested `Playback → Playback` Submenu (`hud_context_menu.py`):** Transport actions (`Prev / Play-Pause / Next / ±5s / Mute`) render flat inside the grouped `Playback` submenu instead of repeating a nested `Playback` submenu.
+- **Truthful Context Menu Builder (`hud_context_menu.py`):** Root-only items (`source`, `mixer`, `hide_tray`) only allow `In root / Hidden` (and `sanitize_context_menu_config` normalizes `'sub'` to `'root'`); live preview counter reports actual root rows (`8` in default compact); footer items (`Settings`, `Hide to tray`, `Exit`) stay separated below a divider matching the real rendered menu.
+- **Compact Tray Menu (`hud_settings.py`):** Grouped the tray right-click menu into clean `Playback / View & window / Tools` submenus while preserving all tray hooks and attributes.
+- **Updated Docs (`README.md`, `README.ru.md`):** Synced download/build versions to `v2.31.1`, `850` locale keys, `~99 MB` Private RAM, and `v2.30–v2.31` highlights.
+
 ## [2.31.0] - 2026-12-26
 
 ### Added

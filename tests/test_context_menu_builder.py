@@ -179,13 +179,13 @@ class TestContextMenuModel(unittest.TestCase):
     def test_sanitize_and_order_deduplication(self):
         cfg = {
             'context_menu_preset': 'invalid_preset',
-            'context_menu_items': {'settings': 'hidden', 'exit': 'hidden', 'bogus': 'root', 'themes': 'bad', 'speed': 'root'},
+            'context_menu_items': {'settings': 'hidden', 'exit': 'hidden', 'bogus': 'root', 'themes': 'bad', 'speed': 'root', 'source': 'sub'},
             'context_menu_order': ['exit', 'speed', 'exit', 'bogus', 'source'],
             'context_menu_smart_active': 'yes',
         }
         sanitize_context_menu_config(cfg)
         self.assertEqual(cfg['context_menu_preset'], 'compact')
-        self.assertEqual(cfg['context_menu_items'], {'speed': 'root'})
+        self.assertEqual(cfg['context_menu_items'], {'speed': 'root', 'source': 'root'})
         self.assertEqual(cfg['context_menu_order'], ['exit', 'speed', 'source'])
         self.assertTrue(cfg['context_menu_smart_active'])
         layout = resolve_menu_layout(cfg)
@@ -238,6 +238,11 @@ class TestContextMenuQt(unittest.TestCase):
                     self.assertLessEqual(len(non_sep), 10)
                     subs = [a for a in non_sep if a.menu() is not None]
                     self.assertEqual(len(subs), 3)
+                    # Playback group must NOT contain a nested Playback submenu
+                    play_sub = next(a.menu() for a in subs if 'Воспроизведение' in a.text())
+                    nested_play = [sa for sa in play_sub.actions() if sa.menu() is not None and 'Воспроизведение' in sa.text()]
+                    self.assertEqual(nested_play, [], 'duplicate nested Playback submenu found')
+                    self.assertTrue(any('Play / Pause' in sa.text() for sa in play_sub.actions()))
                 elif preset == 'minimal':
                     self.assertLessEqual(len(non_sep), 5)
                     self.assertEqual([a for a in non_sep if a.menu() is not None], [])
@@ -272,6 +277,18 @@ class TestContextMenuQt(unittest.TestCase):
         def _drive(dlg):
             preset_cb = dlg.findChild(QComboBox, 'contextMenuPresetCombo')
             self.assertIsNotNone(preset_cb)
+            # Truthful preview counter for default compact: 5 root items + 3 group submenus = 8 root rows
+            preview_lbl = dlg.findChild(QLabel, 'contextMenuPreviewLabel')
+            self.assertIsNotNone(preview_lbl)
+            self.assertIn('В корне: 8', preview_lbl.text())
+            # Root-only items (group=None) must NOT offer 'sub'
+            for gid in ('source', 'mixer', 'hide_tray'):
+                gcb = dlg.findChild(QComboBox, f'menuBuilderPlace_{gid}')
+                self.assertIsNotNone(gcb)
+                opts = [gcb.itemData(i) for i in range(gcb.count())]
+                self.assertEqual(opts, ['root', 'hidden'], f'unexpected submenu option for {gid}: {opts}')
+            # Footer boundary: top footer item ('settings') cannot move up above content
+            self.assertFalse(dlg.findChild(QPushButton, 'menuBuilderUp_settings').isEnabled())
             # Locked items must show badges, not placement combos
             for lid in LOCKED_ITEMS:
                 self.assertIsNotNone(dlg.findChild(QLabel, f'menuBuilderLocked_{lid}'))

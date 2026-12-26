@@ -145,6 +145,8 @@ def sanitize_context_menu_config(cfg: dict) -> dict:
     if isinstance(raw_items, dict):
         for k, v in raw_items.items():
             if k in ITEM_BY_ID and k not in LOCKED_ITEMS and isinstance(v, str) and v in VALID_PLACEMENTS:
+                if ITEM_BY_ID[k][2] is None and v == 'sub':
+                    v = 'root'
                 clean_items[k] = v
     cfg['context_menu_items'] = clean_items
 
@@ -206,6 +208,10 @@ def resolve_menu_layout(cfg: dict, *, active_locks: bool = False, active_sleep: 
 
     for locked_id in LOCKED_ITEMS:
         placements[locked_id] = 'root'
+
+    for item_id, _, group, _ in MENU_ITEMS_META:
+        if group is None and placements.get(item_id) == 'sub':
+            placements[item_id] = 'root'
 
     order = _normalize_order(cfg.get('context_menu_order'))
     root_ids: list[str] = []
@@ -311,7 +317,7 @@ def _sleep_timer_active(ctrl) -> bool:
     return False
 
 
-def _render_item(item_id: str, target_menu, ctrl, legacy_buckets: dict[str, list], support_cb) -> None:
+def _render_item(item_id: str, target_menu, ctrl, legacy_buckets: dict[str, list], support_cb, *, in_group: bool = False) -> None:
     from hud_actions import build_sleep_timer_submenu, is_audio_mixer_enabled, toggle_audio_mixer
     from ui_strings import LANGUAGES, tr
 
@@ -322,17 +328,29 @@ def _render_item(item_id: str, target_menu, ctrl, legacy_buckets: dict[str, list
         if is_audio_mixer_enabled(ctrl):
             target_menu.addAction('Микшер громкости', lambda: toggle_audio_mixer(ctrl))
     elif item_id == 'playback_controls':
-        transport = target_menu.addMenu('Воспроизведение')
-        transport.setStyleSheet(target_menu.styleSheet())
-        for title, fn in (
-            ('Предыдущее медиа', ctrl._on_prev_clicked),
-            ('Play / Pause', ctrl._toggle_play_pause),
-            ('Следующее медиа', ctrl._on_next_clicked),
-            ('−5 секунд', lambda: ctrl._step_seek(-5)),
-            ('+5 секунд', lambda: ctrl._step_seek(5)),
-            ('Mute', ctrl._toggle_mute),
-        ):
-            transport.addAction(title, fn)
+        if in_group:
+            for title, fn in (
+                ('Предыдущее медиа', ctrl._on_prev_clicked),
+                ('Play / Pause', ctrl._toggle_play_pause),
+                ('Следующее медиа', ctrl._on_next_clicked),
+                ('−5 секунд', lambda: ctrl._step_seek(-5)),
+                ('+5 секунд', lambda: ctrl._step_seek(5)),
+                ('Mute', ctrl._toggle_mute),
+            ):
+                target_menu.addAction(title, fn)
+            target_menu.addSeparator()
+        else:
+            transport = target_menu.addMenu('Воспроизведение')
+            transport.setStyleSheet(target_menu.styleSheet())
+            for title, fn in (
+                ('Предыдущее медиа', ctrl._on_prev_clicked),
+                ('Play / Pause', ctrl._toggle_play_pause),
+                ('Следующее медиа', ctrl._on_next_clicked),
+                ('−5 секунд', lambda: ctrl._step_seek(-5)),
+                ('+5 секунд', lambda: ctrl._step_seek(5)),
+                ('Mute', ctrl._toggle_mute),
+            ):
+                transport.addAction(title, fn)
     elif item_id == 'sleep_timer':
         build_sleep_timer_submenu(ctrl, target_menu)
     elif item_id in ('speed', 'size_presets', 'themes', 'opacity', 'locks', 'like_repeat', 'lyrics'):
@@ -423,7 +441,7 @@ def build_hud_context_menu(ctrl, *, support_cb=None):
         sub = QMenu(GROUP_TITLES[g_id], menu)
         sub.setStyleSheet(menu.styleSheet())
         for item_id in ids:
-            _render_item(item_id, sub, ctrl, legacy_buckets, support_cb)
+            _render_item(item_id, sub, ctrl, legacy_buckets, support_cb, in_group=True)
         _cleanup_separators(sub)
         if _has_visible_content(sub):
             group_menus.append(sub)
@@ -450,7 +468,7 @@ def open_context_menu_builder_dialog(ctrl, parent=None):
     """Open the interactive Context Menu Builder dialog and persist on Save."""
     from qt_compat.QtCore import Qt
     from qt_compat.QtWidgets import (
-        QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton,
+        QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
         QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
     )
 
@@ -513,12 +531,22 @@ def open_context_menu_builder_dialog(ctrl, parent=None):
     scroll.setWidget(host)
     root_lay.addWidget(scroll, 1)
 
+    def _partition_order(order_list: list[str]) -> tuple[list[str], list[str]]:
+        top = [k for k in order_list if k not in FOOTER_ITEMS]
+        bot = [k for k in order_list if k in FOOTER_ITEMS]
+        return top, bot
+
     def _update_preview():
-        n_root = sum(1 for k in state['order'] if state['placements'].get(k) == 'root')
-        n_sub = sum(1 for k in state['order'] if state['placements'].get(k) == 'sub')
-        n_hid = sum(1 for k in state['order'] if state['placements'].get(k) == 'hidden')
+        lay = resolve_menu_layout({
+            'context_menu_preset': 'custom' if state['preset'] == 'custom' else state['preset'],
+            'context_menu_items': dict(state['placements']),
+            'context_menu_order': list(state['order']),
+            'context_menu_smart_active': bool(smart_chk.isChecked()),
+        })
+        n_root_rows = len(lay['root']) + len(lay['groups'])
+        n_sub_items = sum(len(v) for v in lay['groups'].values())
         preview_lbl.setText(
-            f"{ui('В корне')}: {n_root} · {ui('В подменю')}: {n_sub} · {ui('Скрыт')}: {n_hid}"
+            f"{ui('В корне')}: {n_root_rows} · {ui('В подменю')}: {n_sub_items} · {ui('Скрыт')}: {len(lay['hidden'])}"
         )
 
     def _set_preset_combo(p_val: str):
@@ -529,66 +557,85 @@ def open_context_menu_builder_dialog(ctrl, parent=None):
             preset_cb.blockSignals(prev)
         state['preset'] = p_val
 
+    def _render_builder_row(item_id: str, idx: int, section_list: list[str], is_footer: bool):
+        _, label, group, locked = ITEM_BY_ID[item_id]
+        row = QWidget()
+        row.setObjectName(f'menuBuilderRow_{item_id}')
+        rl = QHBoxLayout(row)
+        rl.setContentsMargins(4, 2, 4, 2)
+        rl.setSpacing(6)
+
+        name_lbl = QLabel(ui(label))
+        name_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        rl.addWidget(name_lbl, 1)
+
+        if locked:
+            badge = QLabel(ui('Обязательно'))
+            badge.setObjectName(f'menuBuilderLocked_{item_id}')
+            badge.setStyleSheet('color:#9ece6a;padding:2px 8px;border:1px solid #3f5d45;border-radius:4px;')
+            rl.addWidget(badge)
+        else:
+            cb = QComboBox()
+            cb.setObjectName(f'menuBuilderPlace_{item_id}')
+            choices = (('root', 'В корне'), ('hidden', 'Скрыт')) if group is None else (('root', 'В корне'), ('sub', 'В подменю'), ('hidden', 'Скрыт'))
+            for pv, pl in choices:
+                cb.addItem(ui(pl), pv)
+            cur_place = state['placements'].get(item_id, 'root' if group is None else 'sub')
+            if group is None and cur_place == 'sub':
+                cur_place = 'root'
+                state['placements'][item_id] = 'root'
+            cb.setCurrentIndex(max(0, cb.findData(cur_place)))
+            def _on_place(_i, iid=item_id, box=cb):
+                state['placements'][iid] = box.currentData()
+                _set_preset_combo('custom')
+                _update_preview()
+            cb.currentIndexChanged.connect(_on_place)
+            rl.addWidget(cb)
+
+        btn_up = QPushButton('↑')
+        btn_up.setObjectName(f'menuBuilderUp_{item_id}')
+        btn_up.setFixedWidth(28)
+        btn_up.setEnabled(idx > 0)
+        btn_up.clicked.connect(lambda _c=False, i=idx, f=is_footer: _move_in_section(f, i, -1))
+        rl.addWidget(btn_up)
+
+        btn_dn = QPushButton('↓')
+        btn_dn.setObjectName(f'menuBuilderDown_{item_id}')
+        btn_dn.setFixedWidth(28)
+        btn_dn.setEnabled(idx < len(section_list) - 1)
+        btn_dn.clicked.connect(lambda _c=False, i=idx, f=is_footer: _move_in_section(f, i, 1))
+        rl.addWidget(btn_dn)
+
+        return row
+
     def _rebuild_rows():
         while rows_lay.count():
             it = rows_lay.takeAt(0)
             w = it.widget()
             if w is not None:
                 w.deleteLater()
-        order = state['order']
-        for idx, item_id in enumerate(order):
-            _, label, _, locked = ITEM_BY_ID[item_id]
-            row = QWidget()
-            row.setObjectName(f'menuBuilderRow_{item_id}')
-            rl = QHBoxLayout(row)
-            rl.setContentsMargins(4, 2, 4, 2)
-            rl.setSpacing(6)
-
-            name_lbl = QLabel(ui(label))
-            name_lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-            rl.addWidget(name_lbl, 1)
-
-            if locked:
-                badge = QLabel(ui('Обязательно'))
-                badge.setObjectName(f'menuBuilderLocked_{item_id}')
-                badge.setStyleSheet('color:#9ece6a;padding:2px 8px;border:1px solid #3f5d45;border-radius:4px;')
-                rl.addWidget(badge)
-            else:
-                cb = QComboBox()
-                cb.setObjectName(f'menuBuilderPlace_{item_id}')
-                for pv, pl in (('root', 'В корне'), ('sub', 'В подменю'), ('hidden', 'Скрыт')):
-                    cb.addItem(ui(pl), pv)
-                cb.setCurrentIndex(max(0, cb.findData(state['placements'].get(item_id, 'sub'))))
-                def _on_place(_i, iid=item_id, box=cb):
-                    state['placements'][iid] = box.currentData()
-                    _set_preset_combo('custom')
-                    _update_preview()
-                cb.currentIndexChanged.connect(_on_place)
-                rl.addWidget(cb)
-
-            btn_up = QPushButton('↑')
-            btn_up.setObjectName(f'menuBuilderUp_{item_id}')
-            btn_up.setFixedWidth(28)
-            btn_up.setEnabled(idx > 0)
-            btn_up.clicked.connect(lambda _c=False, i=idx: _move_row(i, -1))
-            rl.addWidget(btn_up)
-
-            btn_dn = QPushButton('↓')
-            btn_dn.setObjectName(f'menuBuilderDown_{item_id}')
-            btn_dn.setFixedWidth(28)
-            btn_dn.setEnabled(idx < len(order) - 1)
-            btn_dn.clicked.connect(lambda _c=False, i=idx: _move_row(i, 1))
-            rl.addWidget(btn_dn)
-
-            rows_lay.addWidget(row)
+        top_ids, bot_ids = _partition_order(state['order'])
+        state['order'] = top_ids + bot_ids
+        for idx, item_id in enumerate(top_ids):
+            rows_lay.addWidget(_render_builder_row(item_id, idx, top_ids, False))
+        if top_ids and bot_ids:
+            sep = QFrame()
+            sep.setObjectName('menuBuilderFooterSeparator')
+            sep.setFrameShape(QFrame.Shape.HLine)
+            sep.setStyleSheet('color:#394257;background:#394257;max-height:1px;margin:4px 0;')
+            rows_lay.addWidget(sep)
+        for idx, item_id in enumerate(bot_ids):
+            rows_lay.addWidget(_render_builder_row(item_id, idx, bot_ids, True))
         rows_lay.addStretch(1)
         _update_preview()
 
-    def _move_row(index: int, delta: int):
+    def _move_in_section(is_footer: bool, index: int, delta: int):
+        top_ids, bot_ids = _partition_order(state['order'])
+        target = bot_ids if is_footer else top_ids
         new_index = index + delta
-        order = state['order']
-        if 0 <= new_index < len(order):
-            order[index], order[new_index] = order[new_index], order[index]
+        if 0 <= new_index < len(target):
+            target[index], target[new_index] = target[new_index], target[index]
+            state['order'] = top_ids + bot_ids
             _set_preset_combo('custom')
             _rebuild_rows()
 

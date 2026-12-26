@@ -29,7 +29,6 @@ class HudSettings:
         self.tray_title_act = QAction(f"🎵 NatHUD {BUILD_ID}", self)
         self.tray_title_act.setEnabled(False)
         menu.addAction(self.tray_title_act)
-        self._build_network_media_submenu(menu)
         menu.addSeparator()
 
         act_vis = QAction("👁 Показать / Скрыть плеер", self)
@@ -44,29 +43,45 @@ class HudSettings:
         menu.addAction('Вернуть HUD на экран (100%)', self._recover_from_tray)
         menu.addSeparator()
 
+        _mx_on = bool(self.cfg.get('audio_mixer_enabled', False))
+        self._tray_mixer_act = menu.addAction("🎚 Микшер громкости", self._toggle_audio_mixer)
+        self._tray_mixer_act.setVisible(_mx_on)
+        self._tray_device_act = menu.addAction("🔊 Переключить аудиоустройство", self._cycle_audio_device)
+        self._tray_device_act.setVisible(_mx_on)
+
+        # Playback submenu
+        sub_play = menu.addMenu("Воспроизведение")
+        sub_play.setStyleSheet(menu.styleSheet())
         act_pp = QAction("⏯ Воспроизведение / Пауза", self)
         act_pp.triggered.connect(self._toggle_play_pause)
-        menu.addAction(act_pp)
-
+        sub_play.addAction(act_pp)
         act_next = QAction("⏭ Следующий трек", self)
         act_next.triggered.connect(self._on_next_clicked)
-        menu.addAction(act_next)
-
+        sub_play.addAction(act_next)
         act_prev = QAction("⏮ Предыдущий трек", self)
         act_prev.triggered.connect(self._on_prev_clicked)
-        menu.addAction(act_prev)
-
+        sub_play.addAction(act_prev)
         act_star = QAction("☆ Избранное (Лайк)", self)
         act_star.triggered.connect(self._toggle_star)
         self.tray_star_act = act_star
         act_star.setVisible(getattr(self,'_cap_vis',(False,False,False))[0])
-        menu.addAction(act_star)
-        __import__('hud_actions').build_sleep_timer_submenu(self, menu)
+        sub_play.addAction(act_star)
+        sub_play.addSeparator()
+        __import__('hud_actions').build_sleep_timer_submenu(self, sub_play)
 
-        menu.addSeparator()
+        # View & window submenu
+        sub_view = menu.addMenu("Вид и окно")
+        sub_view.setStyleSheet(menu.styleSheet())
+        act_mode = QAction("◻ Режим кубика" if not self._is_cube else "↗ Обычный режим", self)
+        act_mode.triggered.connect(self._toggle_cube_mode)
+        self.tray_mode_act = act_mode
+        def _sync_mode_act():
+            act_mode.setText("↗ Обычный режим" if self._is_cube else "◻ Режим кубика")
+            localize_property(act_mode, 'text', act_mode.text, act_mode.setText, self.ui, literal_ampersands=True)
+        menu.aboutToShow.connect(_sync_mode_act)
+        sub_view.addAction(act_mode)
 
-        # Themes Submenu in Tray
-        sub_th = menu.addMenu("🎨 Темы оформления")
+        sub_th = sub_view.addMenu("🎨 Темы оформления")
         sub_th.setStyleSheet(menu.styleSheet())
         theme_actions = []
         for k, t_info in THEMES.items():
@@ -92,19 +107,8 @@ class HudSettings:
         sub_th.addAction("📋 Скопировать код темы", lambda: __import__('hud_actions').copy_theme_share_code(self))
         sub_th.addAction("📥 Вставить код темы…", lambda: __import__('hud_actions').import_theme_share_code(self))
 
-        act_mode = QAction("◻ Режим кубика" if not self._is_cube else "↗ Обычный режим", self)
-        act_mode.triggered.connect(self._toggle_cube_mode)
-        self.tray_mode_act = act_mode
-        def _sync_mode_act():
-            act_mode.setText("↗ Обычный режим" if self._is_cube else "◻ Режим кубика")
-            localize_property(act_mode, 'text', act_mode.text, act_mode.setText, self.ui, literal_ampersands=True)
-        menu.aboutToShow.connect(_sync_mode_act)
-        menu.addAction(act_mode)
-
-        # Presets submenu in tray
-        t_sub_sizes = menu.addMenu("📐 Пресеты размера")
+        t_sub_sizes = sub_view.addMenu("📐 Пресеты размера")
         t_sub_sizes.setStyleSheet(menu.styleSheet())
-
         t_act_strip1 = QAction("🪟 Полоса в заголовок окна (260×38)", self)
         t_act_strip1.triggered.connect(lambda: self._set_preset_size(260, 38, mode='strip'))
         t_sub_sizes.addAction(t_act_strip1)
@@ -115,7 +119,6 @@ class HudSettings:
         t_act_strip3.triggered.connect(lambda: self._set_preset_size(320, 40, mode='strip'))
         t_sub_sizes.addAction(t_act_strip3)
         t_sub_sizes.addSeparator()
-
         t_act_full = QAction("◻ Полный кубик (86×86)", self)
         t_act_full.triggered.connect(lambda: self._set_preset_size(86, 86, mode='cube'))
         t_sub_sizes.addAction(t_act_full)
@@ -148,37 +151,78 @@ class HudSettings:
         t_act_card.triggered.connect(lambda: self._set_preset_size(240, 440, mode='card'))
         t_sub_sizes.addAction(t_act_card)
 
-        menu.addSeparator()
-        menu.addMenu(self._build_frame_menu(menu))
+        sub_view.addMenu(self._build_frame_menu(sub_view))
+        sub_view.addSeparator()
 
-        # Media Source Submenu in Tray
-        _mx_on = bool(self.cfg.get('audio_mixer_enabled', False))
-        self._tray_mixer_act = menu.addAction("🎚 Микшер громкости", self._toggle_audio_mixer)
-        self._tray_mixer_act.setVisible(_mx_on)
-        self._tray_device_act = menu.addAction("🔊 Переключить аудиоустройство", self._cycle_audio_device)
-        self._tray_device_act.setVisible(_mx_on)
-        t_sub_src = menu.addMenu("🎧 Источник звука")
+        act_pin = QAction("📌 Поверх всех окон", self)
+        act_pin.setCheckable(True)
+        act_pin.setChecked(self.pinned)
+        act_pin.triggered.connect(self._toggle_pin)
+        self.tray_pin_act = act_pin
+        sub_view.addAction(act_pin)
+        layer_menu = self._add_window_layer_menu(sub_view)
+        self._tray_layer_actions = layer_menu.actions()
+
+        self.tray_lock_pos_act = QAction("⚓ Зафиксировать положение (без переноса)", self)
+        self.tray_lock_pos_act.setCheckable(True)
+        self.tray_lock_pos_act.setChecked(self.lock_position)
+        self.tray_lock_pos_act.triggered.connect(self._toggle_lock_position)
+        sub_view.addAction(self.tray_lock_pos_act)
+
+        self.tray_lock_sz_act = QAction("🔒 Зафиксировать размер (без ресайза)", self)
+        self.tray_lock_sz_act.setCheckable(True)
+        self.tray_lock_sz_act.setChecked(self.lock_size)
+        self.tray_lock_sz_act.triggered.connect(self._toggle_lock_size)
+        sub_view.addAction(self.tray_lock_sz_act)
+
+        self.tray_snap_act = QAction("🧲 Магнит к краям (без скрытия)", self)
+        self.tray_snap_act.setCheckable(True)
+        self.tray_snap_act.setChecked(self.snap_to_edges)
+        self.tray_snap_act.triggered.connect(self._toggle_snap_to_edges)
+        sub_view.addAction(self.tray_snap_act)
+        self.tray_dock_act = QAction('Автоскрытие за край (Dock & Peek)', self)
+        self.tray_dock_act.setCheckable(True)
+        self.tray_dock_act.setChecked(self.cfg.get('edge_dock_enabled',False))
+        self.tray_dock_act.triggered.connect(self._toggle_edge_dock)
+        sub_view.addAction(self.tray_dock_act)
+
+        self.tray_wheel_act = QAction("🔊 Регулировка звука колёсиком", self)
+        self.tray_wheel_act.setCheckable(True)
+        self.tray_wheel_act.setChecked(self.wheel_volume)
+        self.tray_wheel_act.triggered.connect(self._toggle_wheel_volume)
+        sub_view.addAction(self.tray_wheel_act)
+
+        opac_menu = sub_view.addMenu("🎚 Прозрачность")
+        opac_menu.setStyleSheet(menu.styleSheet())
+        for pct in [100, 95, 80, 65, 50, 35]:
+            p_val = pct / 100.0
+            act_op = QAction(f"{pct}%", self)
+            act_op.setCheckable(True)
+            act_op.setChecked(abs(self.opacity - p_val) < 0.024)
+            act_op.triggered.connect(lambda _, val=p_val: self._set_opacity(val))
+            opac_menu.addAction(act_op)
+
+        # Tools submenu
+        sub_tools = menu.addMenu("Инструменты")
+        sub_tools.setStyleSheet(menu.styleSheet())
+        t_sub_src = sub_tools.addMenu("🎧 Источник звука")
         t_sub_src.setStyleSheet(menu.styleSheet())
         curr_src = getattr(self, 'media_source', 'auto')
-
         t_act_src_auto = QAction("⚡ Автоопределение (Все плееры / Web / SMTC)", self)
         t_act_src_auto.setCheckable(True)
         t_act_src_auto.setChecked(curr_src == 'auto')
         t_act_src_auto.triggered.connect(lambda: self._set_media_source('auto'))
         t_sub_src.addAction(t_act_src_auto)
-
         t_act_src_feishin = QAction("🎵 Только Feishin (Navidrome)", self)
         t_act_src_feishin.setCheckable(True)
         t_act_src_feishin.setChecked(curr_src == 'feishin')
         t_act_src_feishin.triggered.connect(lambda: self._set_media_source('feishin'))
         t_sub_src.addAction(t_act_src_feishin)
-
         t_act_src_smtc = QAction("🌐 Только Windows SMTC (Deezer / Spotify / Браузер)", self)
         t_act_src_smtc.setCheckable(True)
         t_act_src_smtc.setChecked(curr_src == 'smtc')
         t_act_src_smtc.triggered.connect(lambda: self._set_media_source('smtc'))
         t_sub_src.addAction(t_act_src_smtc)
-
         t_sub_src.addSeparator()
         src_status = f"Сейчас активен: {getattr(self, '_active_app_icon', '🎵')} {getattr(self, '_active_app_name', 'Feishin')}"
         t_act_src_info = QAction(src_status, self)
@@ -191,74 +235,27 @@ class HudSettings:
         act_launch_f.triggered.connect(self._toggle_auto_launch_feishin)
         t_sub_src.addAction(act_launch_f)
 
-        act_pin = QAction("📌 Поверх всех окон", self)
-        act_pin.setCheckable(True)
-        act_pin.setChecked(self.pinned)
-        act_pin.triggered.connect(self._toggle_pin)
-        self.tray_pin_act = act_pin
-        menu.addAction(act_pin)
-        layer_menu = self._add_window_layer_menu(menu)
-        self._tray_layer_actions = layer_menu.actions()
-
-        self.tray_lock_pos_act = QAction("⚓ Зафиксировать положение (без переноса)", self)
-        self.tray_lock_pos_act.setCheckable(True)
-        self.tray_lock_pos_act.setChecked(self.lock_position)
-        self.tray_lock_pos_act.triggered.connect(self._toggle_lock_position)
-        menu.addAction(self.tray_lock_pos_act)
-
-        self.tray_lock_sz_act = QAction("🔒 Зафиксировать размер (без ресайза)", self)
-        self.tray_lock_sz_act.setCheckable(True)
-        self.tray_lock_sz_act.setChecked(self.lock_size)
-        self.tray_lock_sz_act.triggered.connect(self._toggle_lock_size)
-        menu.addAction(self.tray_lock_sz_act)
-
-        self.tray_snap_act = QAction("🧲 Магнит к краям (без скрытия)", self)
-        self.tray_snap_act.setCheckable(True)
-        self.tray_snap_act.setChecked(self.snap_to_edges)
-        self.tray_snap_act.triggered.connect(self._toggle_snap_to_edges)
-        menu.addAction(self.tray_snap_act)
-        self.tray_dock_act = QAction('Автоскрытие за край (Dock & Peek)', self)
-        self.tray_dock_act.setCheckable(True)
-        self.tray_dock_act.setChecked(self.cfg.get('edge_dock_enabled',False))
-        self.tray_dock_act.triggered.connect(self._toggle_edge_dock)
-        menu.addAction(self.tray_dock_act)
-
-        self.tray_wheel_act = QAction("🔊 Регулировка звука колёсиком", self)
-        self.tray_wheel_act.setCheckable(True)
-        self.tray_wheel_act.setChecked(self.wheel_volume)
-        self.tray_wheel_act.triggered.connect(self._toggle_wheel_volume)
-        menu.addAction(self.tray_wheel_act)
-
-        opac_menu = menu.addMenu("🎚 Прозрачность")
-        opac_menu.setStyleSheet(menu.styleSheet())
-        for pct in [100, 95, 80, 65, 50, 35]:
-            p_val = pct / 100.0
-            act_op = QAction(f"{pct}%", self)
-            act_op.setCheckable(True)
-            act_op.setChecked(abs(self.opacity - p_val) < 0.024)
-            act_op.triggered.connect(lambda _, val=p_val: self._set_opacity(val))
-            opac_menu.addAction(act_op)
-
-        menu.addSeparator()
+        self._build_network_media_submenu(sub_tools)
+        sub_tools.addSeparator()
 
         act_taskbar = QAction("Только в трее (без панели задач)", self)
         act_taskbar.setCheckable(True)
         act_taskbar.setChecked(self.cfg.get('hide_from_taskbar', True))
         act_taskbar.triggered.connect(self._toggle_taskbar_visibility)
-        menu.addAction(act_taskbar)
+        sub_tools.addAction(act_taskbar)
 
         act_close_tray = QAction("Кнопка [✕] сворачивает в трей", self)
         act_close_tray.setCheckable(True)
         act_close_tray.setChecked(self.cfg.get('close_to_tray', True))
         act_close_tray.triggered.connect(self._toggle_close_to_tray)
-        menu.addAction(act_close_tray)
+        sub_tools.addAction(act_close_tray)
 
         act_auto = QAction("🚀 Автозапуск и триггеры программ...", self)
         act_auto.triggered.connect(self._open_smart_launch_dialog)
-        menu.addAction(act_auto)
+        sub_tools.addAction(act_auto)
+        sub_tools.addSeparator()
 
-        # Language submenu in Tray
-        sub_t_lang = menu.addMenu(tr('menu_lang','ru'))
+        sub_t_lang = sub_tools.addMenu(tr('menu_lang','ru'))
         sub_t_lang.setStyleSheet(menu.styleSheet())
         for l_code, l_name in LANGUAGES:
             act_l = QAction(l_name, self)
@@ -268,14 +265,13 @@ class HudSettings:
             act_l.triggered.connect(lambda _, c=l_code: self._set_language(c))
             sub_t_lang.addAction(act_l)
 
-        # About Dialog in Tray
         act_t_about = QAction(tr('menu_about','ru'), self)
         act_t_about.triggered.connect(self._open_about_dialog)
-        menu.addAction(act_t_about)
-        self._tray_support_action = menu.addAction(tr('about_support','ru'), self._open_support_dialog)
+        sub_tools.addAction(act_t_about)
+        self._tray_support_action = sub_tools.addAction(tr('about_support','ru'), self._open_support_dialog)
 
         menu.addSeparator()
-
+        menu.addAction('Все настройки…', self._open_organized_settings)
         act_quit = QAction(tr('menu_exit','ru'), self)
         act_quit.triggered.connect(self._quit_app)
         menu.addAction(act_quit)
