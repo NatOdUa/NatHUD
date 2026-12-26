@@ -306,6 +306,24 @@ Feishin: точная сессия недоступна|Feishin: exact session u
 Полноэкранные игры|Fullscreen games
 Оставлять поверх|Keep on top
 Скрывать|Hide
+Только с панелью задач|Only when taskbar is visible
+Скрывать без панели задач (игры / фуллскрин)|Hide when taskbar is hidden (games / fullscreen)
+Скрытие без панели задач: выкл|Hide without taskbar: off
+Все разделы|All tabs
+Боковые кнопки мыши — пред./след. трек|Side mouse buttons — prev/next track
+Средняя кнопка (короткий клик)|Middle click (short)
+Выключено|Off
+Правая кнопка по HUD|Right click on HUD
+Меню настроек (стандарт)|Settings menu (default)
+Следующий трек (меню: Shift+ПКМ / трей)|Next track (menu: Shift+RMB / tray)
+Тайминги и всплывающие подсказки|Timings and popups
+Сообщения и тосты (мс)|Messages and toasts (ms)
+Плашка громкости у HUD (мс)|HUD volume badge (ms)
+Системный Volume OSD (мс)|Volume OSD popup (ms)
+Задержка подсказок (мс)|Tooltip delay (ms)
+Сворачивание Dynamic Pill (мс)|Dynamic Pill collapse delay (ms)
+Сбросить тайминги по умолчанию|Reset timings to defaults
+Тайминги сброшены|Timings reset
 Пропускать клики|Click-through
 Проверить обновления|Check for updates
 У вас последняя версия|You are on the latest version

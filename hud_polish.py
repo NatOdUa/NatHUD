@@ -239,8 +239,14 @@ class HudPolishController:
 
         self._collapse_timer = QTimer(hud)
         self._collapse_timer.setSingleShot(True)
-        self._collapse_timer.setInterval(1200)
+        self._collapse_timer.setInterval(self._pill_collapse_ms())
         self._collapse_timer.timeout.connect(self._pill_collapse)
+
+    def _pill_collapse_ms(self) -> int:
+        try:
+            return max(300, min(5000, int(self.hud.cfg.get('pill_collapse_ms', 1200) or 1200)))
+        except (ValueError, TypeError, OverflowError):
+            return 1200
 
     def _taskbar_active(self) -> bool:
         try:
@@ -410,4 +416,5 @@ class HudPolishController:
                 if hasattr(hud, '_apply_window_geometry'):
                     hud._apply_window_geometry()
         elif self._pill_expanded and not self._collapse_timer.isActive():
+            self._collapse_timer.setInterval(self._pill_collapse_ms())
             self._collapse_timer.start()

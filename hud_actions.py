@@ -282,22 +282,35 @@ def set_audio_mixer_enabled(self, enabled: bool, save_config_fn):
         self._refresh_responsive_layout()
 
 
-def toggle_audio_mixer(self, anchor: str = 'hud'):
+def toggle_audio_mixer(self, anchor: str = 'hud', force_open: bool = False):
     """Strictly lazy: does not import mixer_backend or hud_mixer_popover when disabled."""
     if not is_audio_mixer_enabled(self):
         return
+    import time
     win = getattr(self, '_audio_mixer_win', None)
     if win is None:
         from hud_mixer_popover import AudioMixerWidget
         win = AudioMixerWidget(self)
         self._audio_mixer_win = win
     if win.isVisible():
+        win._last_deact_hide_ts = 0.0
+        win._suppress_next_toggle_until = 0.0
         win.hide()
-    else:
-        try:
-            win.show_smart(anchor=anchor)
-        except TypeError:
-            win.show_smart()
+        return
+    if not force_open:
+        now = time.monotonic()
+        suppress_until = float(getattr(win, '_suppress_next_toggle_until', 0.0) or 0.0)
+        deact_ts = float(getattr(win, '_last_deact_hide_ts', 0.0) or 0.0)
+        if (suppress_until and now <= suppress_until) or (deact_ts and (now - deact_ts) < 0.35):
+            win._last_deact_hide_ts = 0.0
+            win._suppress_next_toggle_until = 0.0
+            return
+    win._last_deact_hide_ts = 0.0
+    win._suppress_next_toggle_until = 0.0
+    try:
+        win.show_smart(anchor=anchor)
+    except TypeError:
+        win.show_smart()
 
 
 def cycle_audio_device(self):
@@ -666,3 +679,103 @@ def dispatch_plugin_command(self, action: str, value=None, plugin_id: str = ''):
             self._show_toast(tr('Ошибка команды плагина'))
 
     return pm.dispatch_command(pid, action, value, callback=_done)
+
+
+def toggle_follow_taskbar(self, checked: bool, save_config_fn):
+    import fullscreen_mode
+    self.cfg['fullscreen_behavior'] = 'follow_taskbar' if checked else 'keep'
+    save_config_fn(self.cfg)
+    fullscreen_mode.apply_fullscreen_tick(self)
+    tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+    if hasattr(self, '_show_toast'):
+        self._show_toast(tr('Только с панелью задач' if checked else 'Скрытие без панели задач: выкл'))
+
+
+def open_support_dialog(self):
+    from nat_support_dialog import NatSupportDialog
+    NatSupportDialog(self, getattr(self, 'current_lang', 'ru'), self.current_theme, self.t).exec()
+
+
+def open_about_dialog(self, icon_path: str):
+    from hud_dialogs import NatAboutDialog
+    NatAboutDialog(self, lang=getattr(self, 'current_lang', 'ru'), icon_path=icon_path, cfg=self.cfg).exec()
+
+
+def open_smart_launch_dialog(self, icon_path: str, save_config_fn, autostart_get, autostart_set):
+    from hud_dialogs import NatSmartLaunchDialog
+    dlg = NatSmartLaunchDialog(self, cfg=self.cfg, icon_path=icon_path, on_save=save_config_fn, autostart_get=autostart_get, autostart_set=autostart_set)
+    if dlg.exec() and hasattr(self, '_show_toast'):
+        self._show_toast("🎯 Настройки триггеров сохранены")
+
+
+def open_button_config_dialog(self, icon_path: str, save_config_fn):
+    from hud_dialogs import NatButtonConfigDialog
+    dlg = NatButtonConfigDialog(self, cfg=self.cfg, icon_path=icon_path, on_save=save_config_fn)
+    if dlg.exec():
+        if hasattr(self, '_refresh_responsive_layout'):
+            self._refresh_responsive_layout()
+        if hasattr(self, '_show_toast'):
+            self._show_toast("🎛 Настройки кнопок сохранены")
+
+
+def open_custom_theme_dialog(self, cur_custom):
+    from hud_dialogs import CustomThemeDialog
+    CustomThemeDialog(self, cur_custom).exec()
+
+
+def dialog_configure_auto_radii(self, save_config_fn):
+    from hud_dialogs import AutoRadiiDialog
+    AutoRadiiDialog(self, on_save=save_config_fn).exec()
+
+
+def handle_xbutton_press(self, btn) -> bool:
+    if not self.cfg.get('mouse_xbtn_nav', True):
+        return False
+    from qt_compat.QtCore import Qt
+    if btn == Qt.MouseButton.BackButton:
+        self._on_prev_clicked()
+        return True
+    if btn == Qt.MouseButton.ForwardButton:
+        self._on_next_clicked()
+        return True
+    return False
+
+
+def resolve_middle_click_action(cfg) -> str:
+    val = cfg.get('middle_click_action')
+    if val in ('source', 'next', 'play_pause', 'mute', 'off'):
+        return val
+    return 'source' if cfg.get('middle_click_source', True) else 'off'
+
+
+def run_middle_click_action(self) -> bool:
+    act = resolve_middle_click_action(self.cfg)
+    if act == 'source':
+        self._cycle_active_source()
+        return True
+    if act == 'next':
+        self._on_next_clicked()
+        return True
+    if act == 'play_pause':
+        self._toggle_play_pause()
+        return True
+    if act == 'mute':
+        self._toggle_mute()
+        return True
+    return False
+
+
+def should_right_click_next(self, mods) -> bool:
+    from qt_compat.QtCore import Qt
+    return self.cfg.get('right_click_action', 'menu') == 'next' and mods == Qt.KeyboardModifier.NoModifier
+
+
+def add_follow_taskbar_menu_action(self, menu, save_config_fn):
+    import sys
+    act = menu.addAction('Скрывать без панели задач (игры / фуллскрин)')
+    act.setCheckable(True)
+    act.setEnabled(sys.platform == 'win32')
+    act.setChecked(self.cfg.get('fullscreen_behavior', 'keep') == 'follow_taskbar')
+    act.triggered.connect(lambda checked: toggle_follow_taskbar(self, checked, save_config_fn))
+    menu.aboutToShow.connect(lambda: act.setChecked(self.cfg.get('fullscreen_behavior', 'keep') == 'follow_taskbar'))
+    return act

@@ -67,6 +67,7 @@ a = Analysis(
         'hud_geometry',
         'custom_layout_model',
         'hud_custom_layout',
+        'hud_dialogs',
         'hud_diagnostics',
         'hud_action_popover',
         'hud_actions',

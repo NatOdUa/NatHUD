@@ -581,7 +581,11 @@ class VolumeOsdPopup(QWidget):
         self._restart_timer()
 
     def _restart_timer(self) -> None:
-        self._hide_timer.start(1800)
+        try:
+            dur = max(400, min(5000, int(self.controller.cfg.get('volume_osd_ms', 1800) or 1800)))
+        except (ValueError, TypeError, OverflowError):
+            dur = 1800
+        self._hide_timer.start(dur)
 
     def _maybe_hide(self) -> None:
         if self._dragging or self.underMouse():
@@ -786,7 +790,7 @@ class VolumeOsdController(QObject):
         import hud_actions
         if not hud_actions.is_audio_mixer_enabled(self.controller):
             hud_actions.set_audio_mixer_enabled(self.controller, True, lambda cfg: self.controller._persist_settings())
-        hud_actions.toggle_audio_mixer(self.controller, anchor=anchor)
+        hud_actions.toggle_audio_mixer(self.controller, anchor=anchor, force_open=True)
 
     def apply_config(self) -> None:
         cfg = self.controller.cfg

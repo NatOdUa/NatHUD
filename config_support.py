@@ -23,8 +23,9 @@ def normalize_config(raw, defaults):
     for key in ('w','wide_w','cube_w','strip_w'):num(key,38,8192,defaults.get(key,340 if key=='w' else 86))
     for key in ('h','wide_h','cube_h','strip_h'):num(key,30,8192,defaults.get(key,95 if key=='h' else 86))
     num('cube_size',38,8192,100)
-    num('opacity',.05,1.,.95,False);num('feedback_ms',1500,8000,2500)
-    for k,lo,hi,d in [('wheel_volume_step',1,10,5),('wheel_opacity_step',1,10,5),('wheel_seek_step',1,60,5),('volume_osd_step',1,10,2),('auto_ducking_percent',10,85,50),('border_opacity',0,100,80),('feishin_remote_port',1,65535,4333),('remote_bot_max_volume',10,100,80),('taskbar_widget_width',64,1600,420),('taskbar_widget_offset_x',0,2400,0)]:num(k,lo,hi,d)
+    num('opacity',.05,1.,.95,False)
+    for k,lo,hi,d in [('wheel_volume_step',1,10,5),('wheel_opacity_step',1,10,5),('wheel_seek_step',1,60,5),('volume_osd_step',1,10,2),('auto_ducking_percent',10,85,50),('border_opacity',0,100,80),('feishin_remote_port',1,65535,4333),('remote_bot_max_volume',10,100,80),('taskbar_widget_width',64,1600,420),('taskbar_widget_offset_x',0,2400,0),('vol_badge_ms',400,5000,1500),('volume_osd_ms',400,5000,1800),('tooltip_delay_ms',0,1500,180),('pill_collapse_ms',300,5000,1200)]:num(k,lo,hi,d)
+    num('feedback_ms',400,8000,2500)
     num('snap_distance_px',0,40,16)
     num('mixer_opacity',.30,1.,.96,False)
     num('playback_speed',.25,3,1.,False)
@@ -35,8 +36,10 @@ def normalize_config(raw, defaults):
         if isinstance(d,str) and not isinstance(cfg.get(k),str):cfg[k]=d
     for k in ('x','y'):
         v=cfg.get(k);cfg[k]=int(v) if valid_number(v) and abs(v)<100000 else None
-    for k,valid,d in [('window_layer_mode',('top','normal','desktop',None),None),('border_color_mode',('adaptive','fixed','none'),'adaptive'),('border_width_mode',('auto','fixed'),'auto'),('border_radius_mode',('auto','fixed'),'auto'),('double_click_mode',('off','larger','smaller','fixed','toggle'),'off'),('media_source',('auto','feishin','smtc'),'auto'),('taskbar_widget_side',('off','left','right'),'off'),('taskbar_widget_backend',TASKBAR_BACKENDS,DEFAULT_TASKBAR_BACKEND),('taskbar_widget_width_mode',TASKBAR_WIDTH_MODES,'fill'),('taskbar_appbar_edge',APPBAR_EDGES,'bottom'),('mixer_preset',('flyout','console','gamebar','strip','compact'),'flyout'),('volume_osd_mode',('osd','mixer'),'osd')]:
+    for k,valid,d in [('window_layer_mode',('top','normal','desktop',None),None),('fullscreen_behavior',('keep','hide','follow_taskbar','click_through'),'keep'),('border_color_mode',('adaptive','fixed','none'),'adaptive'),('border_width_mode',('auto','fixed'),'auto'),('border_radius_mode',('auto','fixed'),'auto'),('double_click_mode',('off','larger','smaller','fixed','toggle'),'off'),('media_source',('auto','feishin','smtc'),'auto'),('taskbar_widget_side',('off','left','right'),'off'),('taskbar_widget_backend',TASKBAR_BACKENDS,DEFAULT_TASKBAR_BACKEND),('taskbar_widget_width_mode',TASKBAR_WIDTH_MODES,'fill'),('taskbar_appbar_edge',APPBAR_EDGES,'bottom'),('mixer_preset',('flyout','console','gamebar','strip','compact'),'flyout'),('volume_osd_mode',('osd','mixer'),'osd'),('middle_click_action',('source','next','play_pause','mute','off'),'source'),('right_click_action',('menu','next'),'menu')]:
         if cfg.get(k) not in valid:cfg[k]=d
+    if isinstance(raw,dict) and 'middle_click_action' not in raw and raw.get('middle_click_source') is False:
+        cfg['middle_click_action']='off'
     mp=cfg.get('mixer_detached_pos')
     if mp is not None and (not isinstance(mp,(list,tuple)) or len(mp)!=2 or any(not valid_number(i) or abs(i)>=100000 for i in mp)):
         cfg['mixer_detached_pos']=None

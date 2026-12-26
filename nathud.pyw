@@ -45,7 +45,6 @@ from recovery_state import BindingCache, PendingValue, slider_update, find_trigg
 from hud_widgets import KaraokeRibbon, ClickSlider, StripTitleLabel, LyricsWindow, SpeedPopupWidget, paint_resize_overlay, sync_hover_resize_edge
 from hud_theme import (DEFAULT_CUSTOM_THEME, THEMES, BG_COLOR, SURFACE_COLOR, BORDER_COLOR, ACCENT_BLUE, ACCENT_PURPLE, ACCENT_GOLD, ACCENT_RED, TEXT_MAIN, TEXT_MUTED, build_app_stylesheet, build_tooltip_stylesheet, APP_STYLESHEET, get_menu_stylesheet, install_fast_tooltips)
 from hud_render import (extract_dominant_color, decode_bounded_cover, make_rounded_pixmap, create_default_cover_pixmap, make_media_icon)
-from hud_dialogs import NatAboutDialog, NatSmartLaunchDialog, NatButtonConfigDialog, CustomThemeDialog, AutoRadiiDialog, POPULAR_APPS, is_app_installed_on_pc
 from hud_layouts import HudLayouts
 from hud_settings import HudSettings
 from hud_state_view import HudStateView, fmt_time, format_artists, get_cover_art_api, get_cover_art_by_metadata
@@ -324,9 +323,9 @@ DEFAULT_CONFIG = {
     "border_width": 1.0, "border_width_mode": "auto", "border_width_nano": 0.5,
     "border_width_cube": 1.0, "border_width_strip": 0.5, "border_width_wide": 1.0, "border_width_card": 1.5,
     "border_color_mode": "adaptive", "border_color_fixed": "#7aa2f7", "border_opacity": 80,
-    "feedback_ms": 2500, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
+    "feedback_ms": 2500, "vol_badge_ms": 1500, "volume_osd_ms": 1800, "tooltip_delay_ms": 180, "pill_collapse_ms": 1200, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
     "double_click_mode": "off", "double_click_preset": [340,95], "double_click_alternate": [68,54],
-    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True,
+    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "right_click_action": "menu", "mouse_xbtn_nav": True,
     "shift_wheel_seek": True, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
     "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,
@@ -832,8 +831,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self.move(geo.x() + (geo.width() - self.width()) // 2,
                           geo.y() + (geo.height() - self.height()) // 2)
 
-        # Lyrics Window
-        self.lyrics_win = LyricsWindow(self)
+        # Lazy-constructed secondary windows (0 RAM overhead until opened)
+        self._lyrics_win = None
 
         # App Icon & System Tray
         self._init_icon()
@@ -851,8 +850,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(self._clear_temp_cube_status)
 
-        # Karaoke Ribbon & LRCLIB state
-        self.karaoke_ribbon = KaraokeRibbon(None)
+        # Karaoke Ribbon & LRCLIB state (lazy until enabled)
+        self._karaoke_ribbon = None
         self._init_smart_watchdog()
         self._init_remote_bot()
         self._lyrics_cache = OrderedDict()
@@ -890,6 +889,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         app_inst = QApplication.instance()
         if app_inst:
             app_inst.aboutToQuit.connect(self._on_app_about_to_quit)
+            __import__('hud_theme').set_tooltip_delay(app_inst, self.cfg.get('tooltip_delay_ms', 180))
 
         # Measure event-loop stalls separately from render duration. These
         # are rolling aggregate samples, not media history or profiler claims.
@@ -925,6 +925,30 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             app_inst.screenRemoved.connect(self._schedule_screen_recovery)
             for screen in app_inst.screens(): self._screen_added(screen)
         self._schedule_screen_recovery()
+
+    @property
+    def lyrics_win(self):
+        lw = self.__dict__.get('_lyrics_win')
+        if lw is None:
+            lw = LyricsWindow(self)
+            self._lyrics_win = lw
+        return lw
+
+    @lyrics_win.setter
+    def lyrics_win(self, value):
+        self._lyrics_win = value
+
+    @property
+    def karaoke_ribbon(self):
+        kr = self.__dict__.get('_karaoke_ribbon')
+        if kr is None:
+            kr = KaraokeRibbon(None)
+            self._karaoke_ribbon = kr
+        return kr
+
+    @karaoke_ribbon.setter
+    def karaoke_ribbon(self, value):
+        self._karaoke_ribbon = value
 
     def _screen_added(self, screen):
         screen.availableGeometryChanged.connect(self._schedule_screen_recovery)
@@ -997,6 +1021,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._desktop_native = WindowsDesktop()
             hwnd = int(self.winId())
             if self._taskbar_overlay_active():
+                if __import__('fullscreen_mode').desktop_tick_guard(self): return
                 if self.isVisible() and not self.isMinimized():
                     if self._taskbar_widget_active():
                         self._taskbar_widget_tick(hwnd)
@@ -1087,7 +1112,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._desktop_policy.reset()
         self._hidden_by_watchdog = False
         self.hide()
-        for name in ('lyrics_win','karaoke_ribbon','_vol_badge'):
+        for name in ('_lyrics_win','_karaoke_ribbon','_vol_badge'):
             w = getattr(self, name, None)
             if w is not None: w.hide()
         if not getattr(self, '_tray_hide_notified', False) and getattr(self, 'tray_icon', None) and self.tray_icon.isVisible() and self.tray_icon.supportsMessages():
@@ -1131,12 +1156,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             a.setChecked(mode == self.window_layer_mode)
             a.triggered.connect(lambda checked, m=mode: self._set_window_layer_mode(m) if checked else None)
         menu.aboutToShow.connect(lambda: [a.setChecked(a.data()==self.window_layer_mode) for a in group.actions()])
-        overlay = menu.addAction('Поверх панели задач Windows (свободное размещение)')
-        overlay.setCheckable(True)
-        overlay.setEnabled(sys.platform == 'win32')
-        overlay.setChecked(self._taskbar_overlay_active())
-        overlay.triggered.connect(self._toggle_taskbar_overlay)
+        overlay = menu.addAction('Поверх панели задач Windows (свободное размещение)'); overlay.setCheckable(True); overlay.setEnabled(sys.platform == 'win32')
+        overlay.setChecked(self._taskbar_overlay_active()); overlay.triggered.connect(self._toggle_taskbar_overlay)
         menu.aboutToShow.connect(lambda: overlay.setChecked(self._taskbar_overlay_active() and not self._taskbar_widget_active()))
+        __import__('hud_actions').add_follow_taskbar_menu_action(self, menu, lambda c: self._persist_settings())
         if win11_supported():
             widget_menu=menu.addMenu('Виджет панели Windows 11')
             widgets=QActionGroup(widget_menu); widgets.setExclusive(True)
@@ -1223,16 +1246,17 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         if self.cfg.get('hide_from_taskbar', True):
             flags |= Qt.WindowType.Tool
         self.setWindowFlags(flags)
-        if hasattr(self, 'lyrics_win'):
+        lw = self.__dict__.get('_lyrics_win')
+        if lw is not None:
             l_flags = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
             if self.pinned:
                 l_flags |= Qt.WindowType.WindowStaysOnTopHint
-            was_visible = self.lyrics_win.isVisible()
-            self.lyrics_win.setWindowFlags(l_flags)
+            was_visible = lw.isVisible()
+            lw.setWindowFlags(l_flags)
             if was_visible and not self._explicit_hidden:
-                self.lyrics_win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-                self.lyrics_win.show()
-                self.lyrics_win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
+                lw.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+                lw.show()
+                lw.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
 
     def _resolve_theme(self, theme_key):
         if theme_key == 'custom':
@@ -1343,10 +1367,6 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         )
         if ok:
             self._set_border_width(val)
-
-    def _dialog_configure_auto_radii(self):
-        dlg = AutoRadiiDialog(self, on_save=save_config)
-        dlg.exec()
 
     def _build_frame_menu(self, parent_menu=None): return __import__('hud_actions').build_frame_menu(self, parent_menu)
 
@@ -1590,8 +1610,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         cur = self.cfg.get('enable_karaoke_lyrics', False)
         self.cfg['enable_karaoke_lyrics'] = not cur
         save_config(self.cfg)
-        if not self.cfg['enable_karaoke_lyrics'] and hasattr(self, 'karaoke_ribbon'):
-            self.karaoke_ribbon.hide()
+        if not self.cfg['enable_karaoke_lyrics'] and self.__dict__.get('_karaoke_ribbon') is not None:
+            self._karaoke_ribbon.hide()
             self._show_temp_cube_status("🎤 Караоке ВЫКЛ")
         else:
             self._show_temp_cube_status("🎤 Караоке ВКЛ")
@@ -2033,9 +2053,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         # 1. Update card stylesheet and ambient glow
         self._update_ambient_glow(getattr(self, '_current_dominant_color', None))
 
-        # 2. Update lyrics window stylesheet
-        if hasattr(self, 'lyrics_win'):
-            self.lyrics_win.apply_theme(self.current_theme)
+        # 2. Update lyrics window stylesheet (only if already created)
+        lw = self.__dict__.get('_lyrics_win')
+        if lw is not None:
+            lw.apply_theme(self.current_theme)
 
         # 3. Regenerate vector icons
         txt_c = self.current_theme.get('text', '#c0caf5')
@@ -2098,18 +2119,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         save_custom_theme_file(theme_dict)
         self.apply_theme('custom')
 
-    def _open_custom_theme_dialog(self):
-        cur_custom = load_custom_theme()
-        dlg = CustomThemeDialog(self, cur_custom)
-        dlg.exec()
-
     def _open_custom_theme_file(self):
-        if not os.path.exists(CUSTOM_THEME_PATH):
-            save_custom_theme_file(DEFAULT_CUSTOM_THEME)
-        try:
-            os.startfile(CUSTOM_THEME_PATH)
-        except Exception:
-            subprocess.Popen(['notepad.exe', CUSTOM_THEME_PATH])
+        if not os.path.exists(CUSTOM_THEME_PATH): save_custom_theme_file(DEFAULT_CUSTOM_THEME)
+        try: os.startfile(CUSTOM_THEME_PATH)
+        except Exception: subprocess.Popen(['notepad.exe', CUSTOM_THEME_PATH])
 
     # ── Native Windows Border Resizing & Window Dragging ─────────────────────
 
@@ -2296,11 +2309,13 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 return True
             self.mouseDoubleClickEvent(event); return True
         if etype == QEvent.Type.MouseButtonPress:
-            btn = event.button()
-            mods = event.modifiers()
-            has_ctrl = mods == Qt.KeyboardModifier.ControlModifier
+            btn = event.button(); mods = event.modifiers(); has_ctrl = mods == Qt.KeyboardModifier.ControlModifier
+            if btn in (Qt.MouseButton.BackButton, Qt.MouseButton.ForwardButton) and __import__('hud_actions').handle_xbutton_press(self, btn):
+                self._gesture_button = btn; return True
             if btn == Qt.MouseButton.RightButton and not has_ctrl:
                 self._suppress_next_context_menu = False
+                if __import__('hud_actions').should_right_click_next(self, mods) and (not hasattr(obj, 'contextMenuPolicy') or obj.contextMenuPolicy() != Qt.ContextMenuPolicy.CustomContextMenu):
+                    self._suppress_next_context_menu = True; self._gesture_button = btn; self._on_next_clicked(); return True
 
             # 1. Ctrl + Left Click ➔ Previous Track
             if btn == Qt.MouseButton.LeftButton and has_ctrl and self.cfg.get('ctrl_mouse_nav', True):
@@ -2322,7 +2337,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 return True
 
             # 4. Middle Mouse Dragging (respects lock_position)
-            if btn == Qt.MouseButton.MiddleButton and mods == Qt.KeyboardModifier.NoModifier and (self.cfg.get('middle_drag_move',True) or self.cfg.get('middle_click_source',True)):
+            if btn == Qt.MouseButton.MiddleButton and mods == Qt.KeyboardModifier.NoModifier and (self.cfg.get('middle_drag_move',True) or __import__('hud_actions').resolve_middle_click_action(self.cfg) != 'off'):
                 self._middle_drag_pos = event.globalPosition().toPoint() - self.pos()
                 self._middle_press_origin = event.globalPosition().toPoint()
                 self._is_middle_dragging = False
@@ -2364,8 +2379,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 else:
                     self._middle_drag_pos = None
                     # Short middle click without dragging and without Ctrl -> cycle audio source!
-                    if event.modifiers()==Qt.KeyboardModifier.NoModifier and self.cfg.get('middle_click_source',True):
-                        self._cycle_active_source()
+                    if event.modifiers()==Qt.KeyboardModifier.NoModifier: __import__('hud_actions').run_middle_click_action(self)
                     return True
 
         elif etype == QEvent.Type.Wheel:
@@ -2397,23 +2411,17 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._drag_pos = None
         elif e.button() == Qt.MouseButton.RightButton:
             if has_ctrl and self.cfg.get('ctrl_mouse_nav', True):
-                self._suppress_next_context_menu = True
-                self._on_next_clicked()
-                e.accept()
-                return
+                self._suppress_next_context_menu = True; self._on_next_clicked(); e.accept(); return
+            if __import__('hud_actions').should_right_click_next(self, mods):
+                self._suppress_next_context_menu = True; self._on_next_clicked(); e.accept(); return
         elif e.button() == Qt.MouseButton.MiddleButton:
             if has_ctrl and self.cfg.get('ctrl_middle_mute', True):
-                self._toggle_mute()
-                e.accept()
-                return
+                self._toggle_mute(); e.accept(); return
             if self.cfg.get('middle_drag_move', True) and not self._taskbar_widget_active():
                 self._middle_drag_pos = e.globalPosition().toPoint() - self.pos()
-                self._middle_press_origin = e.globalPosition().toPoint()
-                self._is_middle_dragging = False
-                e.accept()
-                return
+                self._middle_press_origin = e.globalPosition().toPoint(); self._is_middle_dragging = False; e.accept(); return
             elif not self.cfg.get('middle_drag_move', True):
-                self._cycle_active_source()
+                __import__('hud_actions').run_middle_click_action(self)
         super().mousePressEvent(e)
 
     def mouseMoveEvent(self, e):
@@ -3345,7 +3353,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         sp = getattr(self, '_speed_popup', None)
         if sp is not None:
             sp.close(); sp.deleteLater(); self._speed_popup = None
-        lw = getattr(self, 'lyrics_win', None)
+        lw = self.__dict__.get('_lyrics_win')
         if lw is not None:
             lw.ui = self.ui
             lw.setWindowTitle(self.ui("Текст песни — NatHUD"))
@@ -3368,12 +3376,6 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._refresh_language_ui()
         lbl = dict(LANGUAGES)[lang_code]
         self._show_toast(f"🌐 {lbl}")
-
-    def _open_smart_launch_dialog(self):
-        icon_p = get_resource_path('app_icon.png')
-        dlg = NatSmartLaunchDialog(self, cfg=self.cfg, icon_path=icon_p, on_save=save_config, autostart_get=is_autostart_enabled, autostart_set=set_autostart)
-        if dlg.exec():
-            self._show_toast("🎯 Настройки триггеров сохранены")
 
     def _init_smart_watchdog(self):
         self._hidden_by_watchdog = False
@@ -3425,13 +3427,12 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
     def _open_support_dialog(self):
         from nat_support_dialog import NatSupportDialog
-        dialog = NatSupportDialog(self, getattr(self, 'current_lang', 'ru'), self.current_theme, self.t)
-        dialog.exec()
-
-    def _open_about_dialog(self):
-        icon_p = get_resource_path('app_icon.png')
-        dlg = NatAboutDialog(self, lang=getattr(self, 'current_lang', 'ru'), icon_path=icon_p, cfg=self.cfg)
-        dlg.exec()
+        NatSupportDialog(self, getattr(self, 'current_lang', 'ru'), self.current_theme, self.t).exec()
+    def _open_about_dialog(self): __import__('hud_actions').open_about_dialog(self, get_resource_path('app_icon.png'))
+    def _open_smart_launch_dialog(self): __import__('hud_actions').open_smart_launch_dialog(self, get_resource_path('app_icon.png'), save_config, is_autostart_enabled, set_autostart)
+    def _open_button_config_dialog(self): __import__('hud_actions').open_button_config_dialog(self, get_resource_path('app_icon.png'), save_config)
+    def _open_custom_theme_dialog(self): __import__('hud_actions').open_custom_theme_dialog(self, load_custom_theme())
+    def _dialog_configure_auto_radii(self): __import__('hud_actions').dialog_configure_auto_radii(self, save_config)
 
     def _refresh_responsive_layout(self):
         w, h = self.width(), self.height()
@@ -3446,13 +3447,6 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             self._update_strip_responsive_layout(w, h)
         elif idx == 4 and hasattr(self, 'custom_page'):
             self.custom_page.set_canvas_size(w, h)
-
-    def _open_button_config_dialog(self):
-        icon_p = get_resource_path('app_icon.png')
-        dlg = NatButtonConfigDialog(self, cfg=self.cfg, icon_path=icon_p, on_save=save_config)
-        if dlg.exec():
-            self._refresh_responsive_layout()
-            self._show_toast("🎛 Настройки кнопок сохранены")
 
     def _cycle_ab_loop(self): self._ab_loop_action(clear=False)
     def _clear_ab_loop(self): self._ab_loop_action(clear=True)
@@ -4039,9 +4033,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._on_app_about_to_quit()
         if hasattr(self, 'tray_icon') and self.tray_icon:
             self.tray_icon.hide()
-        if hasattr(self, 'lyrics_win'):
-            self.lyrics_win.close()
-        if hasattr(self, 'karaoke_ribbon'): self.karaoke_ribbon.close()
+        lw = self.__dict__.get('_lyrics_win')
+        if lw is not None: lw.close()
+        kr = self.__dict__.get('_karaoke_ribbon')
+        if kr is not None: kr.close()
         if getattr(self, '_vol_badge', None) is not None: self._vol_badge.close()
         if hasattr(self, 'hotkey_listener'):
             self.hotkey_listener.stop()

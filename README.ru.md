@@ -6,7 +6,6 @@
 
 **Лёгкий парящий музыкальный HUD-оверлей без Alt-Tab для Windows 10 / Windows 11**
 
-[![CI](https://github.com/NatOdUa/NatHUD/actions/workflows/ci.yml/badge.svg)](https://github.com/NatOdUa/NatHUD/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NatOdUa/NatHUD?include_prereleases&label=Release)](https://github.com/NatOdUa/NatHUD/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 

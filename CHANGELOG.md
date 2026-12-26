@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.30.0 (2026-12-26)
+
+### Added
+- **Follow Taskbar Visibility Mode (`fullscreen_mode.py`, opt-in):** Keep NatHUD on top while the taskbar is visible and automatically hide it whenever the taskbar is hidden or covered (fullscreen/borderless games, fullscreen video, or Windows auto-hide taskbar). Toggle from **Window Mode** menu, **Settings → Size**, or **Settings → General → Fullscreen games**.
+- **Smart Progressive Disclosure Settings (`hud_settings.py`):** Sub-settings for disabled features now cleanly hide (`setRowVisible`) instead of filling tabs with grayed-out rows, and a **Simple / All tabs** toggle (`Все разделы`) keeps the 6 core tabs up front while automatically surfacing any tab with an active feature (search always scans all 13 tabs).
+- **Flexible Mouse Navigation (`hud_actions.py`, `nathud.pyw`):** Side mouse buttons (`Back / Forward`) now switch Prev / Next track (`mouse_xbtn_nav`, enabled by default); short middle click is configurable (`source / next / play_pause / mute / off`); optional right-click Next track mode keeps the context menu on `Shift+RMB` and tray icon.
+- **Advanced Popup & Toast Timings (`hud_settings.py`, `hud_theme.py`, `hud_polish.py`, `volume_osd_hook.py`):** Configure durations for toasts (`feedback_ms`), HUD volume badge (`vol_badge_ms`), Volume OSD (`volume_osd_ms`), tooltip delay (`tooltip_delay_ms`, live update), and Dynamic Pill collapse delay (`pill_collapse_ms`) inside **Settings → Advanced**, with 1-click reset.
+
+### Improved & Fixed
+- **Mixer Second-Click Toggle Fix (`hud_mixer_popover.py`, `hud_actions.py`, `volume_osd_hook.py`):** Clicking the mixer button while the popover is open now reliably closes it instead of deactivating and immediately reopening on mouse release.
+- **Lazy-Load Startup (`nathud.pyw`, `hud_state_view.py`):** `LyricsWindow`, `KaraokeRibbon`, and `hud_dialogs` are now loaded/created strictly on first use.
+- **Dev Cleanup & Localization:** Internal mock-device button is hidden unless `NATHUD_DEV=1`; replaced Russian flag emoji with `RU` across docs and UI (`RU Русский`); removed broken CI badge from READMEs; fixed PySide6 teardown in `test_volume_hud_badge_qt_headless`.
+
 ## v2.29.0 (2026-12-25)
 
 ### Added

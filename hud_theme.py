@@ -450,15 +450,29 @@ def install_fast_tooltips(app, wake_ms: int = 180, sleep_ms: int = 450):
     class _FastTooltipStyle(QProxyStyle):
         def styleHint(self, hint, option=None, widget=None, returnData=None):
             if hint == QStyle.StyleHint.SH_ToolTip_WakeUpDelay:
-                return int(wake_ms)
+                return int(self._wake_ms)
             if hint == QStyle.StyleHint.SH_ToolTip_FallAsleepDelay:
-                return int(sleep_ms)
+                return int(self._sleep_ms)
             return super().styleHint(hint, option, widget, returnData)
 
     style = _FastTooltipStyle('Fusion')
+    style._wake_ms = max(0, min(1500, int(wake_ms)))
+    style._sleep_ms = max(0, min(2000, int(sleep_ms)))
     app.setStyle(style)
     try:
         app._nathud_fast_tooltip_style = style
     except Exception:
         pass
     return style
+
+
+def set_tooltip_delay(app, wake_ms: int) -> None:
+    """Update tooltip wakeup delay live without restarting the app."""
+    if app is None:
+        return
+    try:
+        style = getattr(app, '_nathud_fast_tooltip_style', None)
+        if style is not None:
+            style._wake_ms = max(0, min(1500, int(wake_ms)))
+    except Exception:
+        pass

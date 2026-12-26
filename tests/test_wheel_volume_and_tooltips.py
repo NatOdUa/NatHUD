@@ -253,18 +253,23 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         anchor.resize(280, 44)
         anchor.move(100, 100)
         badge = VolumeHudBadge(None)
-        self.addCleanup(badge.close)
-        self.addCleanup(anchor.close)
-        self.assertTrue(bool(badge.windowFlags() & Qt.WindowType.WindowTransparentForInput))
-        self.assertTrue(badge.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating))
-        self.assertEqual((badge.width(), badge.height()), (168, 36))
-        for v in (50, 55, 60, 75, 90):
-            badge.show_volume(anchor, v, subtitle='Chrome', theme=THEMES['tokyo_night'], duration_ms=1500)
-            self.assertEqual(badge._vol, v)
+        try:
+            self.assertTrue(bool(badge.windowFlags() & Qt.WindowType.WindowTransparentForInput))
+            self.assertTrue(badge.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating))
             self.assertEqual((badge.width(), badge.height()), (168, 36))
-        self.assertTrue(badge.isVisible())
-        badge.hide()
-        self.assertFalse(badge.isVisible())
+            for v in (50, 55, 60, 75, 90):
+                badge.show_volume(anchor, v, subtitle='Chrome', theme=THEMES['tokyo_night'], duration_ms=1500)
+                self.assertEqual(badge._vol, v)
+                self.assertEqual((badge.width(), badge.height()), (168, 36))
+            self.assertTrue(badge.isVisible())
+            badge.hide()
+            self.assertFalse(badge.isVisible())
+        finally:
+            for obj in (badge, anchor):
+                try:
+                    obj.close()
+                except RuntimeError:
+                    pass
         _ = app
 
     def test_rejected_volume_suppressed_while_newer_command_pending(self):

@@ -81,7 +81,7 @@ def seek_target(pos,duration,delta):
     except (ValueError,TypeError,OverflowError):return None
 
 def status_ms(config,value=None):
-    try:return max(1500,min(8000,int(value if value is not None else config.get('feedback_ms',2500))))
+    try:return max(400,min(8000,int(value if value is not None else config.get('feedback_ms',2500))))
     except (ValueError,TypeError,OverflowError):return 2500
 
 

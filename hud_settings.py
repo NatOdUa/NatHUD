@@ -778,7 +778,35 @@ class HudSettings:
         dlg.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint,True)
         dlg.setStyleSheet('''QDialog,QScrollArea,QScrollArea>QWidget>QWidget {background:#151925;color:#dce3f5;} QLabel,QCheckBox{color:#dce3f5;} QTabWidget::pane{border:1px solid #394257;} QTabBar::tab{background:#242938;color:#b8c6e4;padding:7px 9px;} QTabBar::tab:selected{background:#3b5277;color:white;} QPushButton,QToolButton,QComboBox,QLineEdit,QSpinBox,QDoubleSpinBox{background:#252c3c;color:#e1e7fa;border:1px solid #414b63;border-radius:4px;padding:5px;} QPushButton:hover,QToolButton:hover{background:#34405a;} QComboBox QAbstractItemView{background:#252c3c;color:#e1e7fa;selection-background-color:#3c577d;}''')
         from qt_compat.QtWidgets import QLineEdit, QListWidget
-        root=QVBoxLayout(dlg); search=QLineEdit();search.setPlaceholderText('Поиск по названию настройки…');root.addWidget(search)
+        root=QVBoxLayout(dlg)
+        search_row=QHBoxLayout(); search_row.setContentsMargins(0,0,0,0); search_row.setSpacing(8)
+        search=QLineEdit();search.setPlaceholderText('Поиск по названию настройки…');search_row.addWidget(search,1)
+        all_tabs_chk=QCheckBox('Все разделы'); all_tabs_chk.setChecked(bool(self.cfg.get('settings_show_all_tabs',False))); search_row.addWidget(all_tabs_chk)
+        root.addLayout(search_row)
+        CORE_TABS=frozenset(('Общие','Размеры','Оформление','Микшер','Источники','Мышь'))
+        def _tab_has_active_feature(tab_name):
+            if tab_name=='Музыка':return bool(str(self.cfg.get('navidrome_url','') or '').strip())
+            if tab_name=='Хоткеи':return bool(self.cfg.get('enable_global_hotkeys',False))
+            if tab_name=='Устройства':return bool(self.cfg.get('network_media_enabled',False) or self.cfg.get('network_devices'))
+            if tab_name=='Telegram':return bool(self.cfg.get('remote_bot_enabled',False) or str(self.cfg.get('remote_bot_url','') or '').strip())
+            if tab_name=='Плагины':return bool(self.cfg.get('user_plugins_enabled',False))
+            return False
+        def _set_row_active(form, widget, active):
+            if widget is None:return
+            widget.setEnabled(bool(active))
+            widget.setProperty('_nathud_row_hidden', not bool(active))
+            try:form.setRowVisible(widget, bool(active))
+            except Exception:pass
+        def _sync_nav_tabs(q=''):
+            show_all=bool(all_tabs_chk.isChecked())
+            for i,tab_name in enumerate(forms):
+                if q:
+                    continue
+                vis=show_all or tab_name in CORE_TABS or _tab_has_active_feature(tab_name)
+                nav.item(i).setHidden(not vis)
+                tabs.setTabEnabled(i,True)
+            if not q and nav.item(tabs.currentIndex()).isHidden():
+                tabs.setCurrentIndex(0)
         body=QHBoxLayout(); root.addLayout(body,1)
         nav=QListWidget(); nav.setObjectName('settingsNavigation'); nav.setFixedWidth(145)
         nav.setStyleSheet('QListWidget{background:#151925;color:#dce3f5;border:1px solid #394257;} QListWidget::item{padding:8px 5px;} QListWidget::item:selected{background:#3b5277;color:#fff;}')
@@ -827,8 +855,8 @@ class HudSettings:
         def check(tab,label,key,default=False,callback=None):
             box=QCheckBox(); box.setChecked(bool(self.cfg.get(key,default))); box.toggled.connect(callback or (lambda v:commit(key,v))); forms[tab].addRow(label,box);return box
         def field(tab,label,key,callback=None):
-            x=QLineEdit(str(self.cfg.get(key,''))); x.editingFinished.connect(lambda: (callback or (lambda v:commit(key,v)))(x.text().strip())); forms[tab].addRow(label,x)
-        overlay_chk=None
+            x=QLineEdit(str(self.cfg.get(key,''))); x.editingFinished.connect(lambda: (callback or (lambda v:commit(key,v)))(x.text().strip())); forms[tab].addRow(label,x); return x
+        overlay_chk=follow_tb_chk=fs_cb=None
         side_cb=tb_cb=wm_cb=ab_cb=width_spin=layer_cb=uia_chk=None
         cur_size_lbl=QLabel(''); forms['Размеры'].addRow('Текущий размер',cur_size_lbl)
         sz_row=QHBoxLayout(); sz_row.setContentsMargins(0,0,0,0)
@@ -861,6 +889,7 @@ class HudSettings:
                 finally:width_spin.blockSignals(prev)
         if sys.platform == 'win32':
             overlay_chk=check('Размеры','Разрешить поверх панели задач','taskbar_overlay',False,lambda v: None)
+            follow_tb_chk=QCheckBox(); follow_tb_chk.setChecked(self.cfg.get('fullscreen_behavior','keep')=='follow_taskbar'); forms['Размеры'].addRow('Скрывать без панели задач (игры / фуллскрин)',follow_tb_chk)
         if win11_supported():
             from taskbar_backends import DEFAULT_TASKBAR_BACKEND
             side_cb=QComboBox()
@@ -901,6 +930,14 @@ class HudSettings:
                 prev=overlay_chk.blockSignals(True)
                 try:overlay_chk.setChecked(bool(self.cfg.get('taskbar_overlay',False)))
                 finally:overlay_chk.blockSignals(prev)
+            if follow_tb_chk is not None:
+                prev=follow_tb_chk.blockSignals(True)
+                try:follow_tb_chk.setChecked(self.cfg.get('fullscreen_behavior','keep')=='follow_taskbar')
+                finally:follow_tb_chk.blockSignals(prev)
+            if fs_cb is not None:
+                prev=fs_cb.blockSignals(True)
+                try:fs_cb.setCurrentIndex(max(0,fs_cb.findData(self.cfg.get('fullscreen_behavior','keep'))))
+                finally:fs_cb.blockSignals(prev)
             if side_cb is not None:
                 w_on=self._taskbar_widget_active()
                 prev=side_cb.blockSignals(True)
@@ -915,11 +952,11 @@ class HudSettings:
                     prev_u=uia_chk.blockSignals(True)
                     try:uia_chk.setChecked(auto_uia)
                     finally:uia_chk.blockSignals(prev_u)
-                    uia_chk.setEnabled(w_on and be!='appbar')
-                tb_cb.setEnabled(w_on)
-                wm_cb.setEnabled(w_on and be!='appbar' and auto_uia)
-                ab_cb.setEnabled(w_on and be=='appbar')
-                width_spin.setEnabled(w_on and be!='appbar' and (not auto_uia or wm=='fixed'))
+                    _set_row_active(forms['Размеры'],uia_chk,w_on and be!='appbar')
+                _set_row_active(forms['Размеры'],tb_cb,w_on)
+                _set_row_active(forms['Размеры'],wm_cb,w_on and be!='appbar' and auto_uia)
+                _set_row_active(forms['Размеры'],ab_cb,w_on and be=='appbar')
+                _set_row_active(forms['Размеры'],width_spin,w_on and be!='appbar' and (not auto_uia or wm=='fixed'))
             refresh_size_ui()
         btn_apply_sz.clicked.connect(lambda: (self._set_preset_size(win_w_spin.value(), win_h_spin.value()), sync_taskbar_ui()))
         for qb in quick_btns:
@@ -930,6 +967,8 @@ class HudSettings:
         if overlay_chk is not None:
             overlay_chk.toggled.disconnect()
             overlay_chk.toggled.connect(lambda v: (self._toggle_taskbar_overlay(v), sync_taskbar_ui()))
+        if follow_tb_chk is not None:
+            follow_tb_chk.toggled.connect(lambda v: (__import__('hud_actions').toggle_follow_taskbar(self, v, lambda c: self._persist_settings()), sync_taskbar_ui()))
         if uia_chk is not None:
             uia_chk.toggled.disconnect()
             uia_chk.toggled.connect(lambda v: (self._toggle_taskbar_widget_auto_uia(v), sync_taskbar_ui()))
@@ -939,9 +978,9 @@ class HudSettings:
             wm_cb.currentIndexChanged.connect(lambda _: (self._set_taskbar_widget_width_mode(wm_cb.currentData()), sync_taskbar_ui()))
             ab_cb.currentIndexChanged.connect(lambda _: (self._set_taskbar_appbar_edge(ab_cb.currentData()), sync_taskbar_ui()))
         sync_taskbar_ui()
-        snap_chk=check('Размеры','Магнит к краям (без скрытия)','snap_to_edges',True,lambda v: (self._toggle_snap_to_edges(v), snap_spin.setEnabled(bool(v))))
+        snap_chk=check('Размеры','Магнит к краям (без скрытия)','snap_to_edges',True,lambda v: (self._toggle_snap_to_edges(v), _set_row_active(forms['Размеры'],snap_spin,bool(v))))
         snap_spin=spin('Размеры','Сила магнита (px)','snap_distance_px',0,40,16)
-        snap_spin.setEnabled(bool(snap_chk.isChecked()))
+        _set_row_active(forms['Размеры'],snap_spin,bool(snap_chk.isChecked()))
         check('Размеры','Автоскрытие за край (Dock & Peek)','edge_dock_enabled',False,self._toggle_edge_dock)
         check('Размеры','Режим Dynamic Pill (капсула сверху)','dynamic_pill_enabled',False,lambda v: (commit('dynamic_pill_enabled',bool(v)), __import__('hud_actions').sync_hud_polish(self)))
         check('Размеры','Умное скрытие от окон (Smart Dodge)','smart_dodge_enabled',False,lambda v: (commit('smart_dodge_enabled',bool(v)), __import__('hud_actions').sync_hud_polish(self)))
@@ -955,7 +994,8 @@ class HudSettings:
             if wiz is not None:
                 wiz.finished.connect(lambda _r: (sync_check(custom_chk,self.cfg.get('custom_layout_enabled',False)), sync_taskbar_ui()))
         btn_cl.clicked.connect(_open_cl)
-        combo('Общие','Полноэкранные игры','fullscreen_behavior',[('Оставлять поверх','keep'),('Скрывать','hide'),('Пропускать клики','click_through')],'keep')
+        fs_cb=combo('Общие','Полноэкранные игры','fullscreen_behavior',[('Оставлять поверх','keep'),('Скрывать','hide'),('Только с панелью задач','follow_taskbar'),('Пропускать клики','click_through')],'keep')
+        fs_cb.currentIndexChanged.connect(lambda _: (__import__('fullscreen_mode').apply_fullscreen_tick(self), sync_taskbar_ui()))
         btn_diag=QPushButton('Диагностика подключений…'); btn_diag.clicked.connect(lambda:__import__('hud_diagnostics').open_diagnostics_dialog(dlg.parentWidget() or self)); forms['Источники'].addRow(btn_diag)
         def _connect_vlc_btn():
             ok, msg = __import__('vlc_autoconnect').connect_vlc_one_click(self)
@@ -985,10 +1025,10 @@ class HudSettings:
         button=QPushButton('Браузер: настроить и привязать вкладку');button.clicked.connect(lambda _=False:self._start_browser_bridge());forms['Источники'].addRow(button)
         button=QPushButton('Отключить локальный мост браузера');button.clicked.connect(self._stop_browser_bridge);forms['Источники'].addRow(button)
         note=QLabel('Локальный мост браузера не включает сканирование LAN. После однократной настройки расширение переподключается автоматически.');note.setWordWrap(True);forms['Источники'].addRow(note)
-        check('Telegram', 'Включить NatHUD Remote Bot', 'remote_bot_enabled', False, self._toggle_remote_bot)
-        field('Telegram', 'URL брокера / сервера', 'remote_bot_url')
-        field('Telegram', 'ID устройства HUD', 'remote_bot_device_id')
-        spin('Telegram', 'Макс. громкость бота (%)', 'remote_bot_max_volume', 10, 100, 80)
+        tg_enable_cb=check('Telegram', 'Включить NatHUD Remote Bot', 'remote_bot_enabled', False, lambda v: (self._toggle_remote_bot(v), sync_tg_ui()))
+        tg_url_edit=field('Telegram', 'URL брокера / сервера', 'remote_bot_url')
+        tg_id_edit=field('Telegram', 'ID устройства HUD', 'remote_bot_device_id')
+        tg_vol_sp=spin('Telegram', 'Макс. громкость бота (%)', 'remote_bot_max_volume', 10, 100, 80)
         btn_pair = QPushButton('Запросить код сопряжения (/pair)')
         btn_pair.clicked.connect(self._request_remote_bot_pairing)
         forms['Telegram'].addRow(btn_pair)
@@ -996,6 +1036,11 @@ class HudSettings:
         btn_revoke.clicked.connect(self._revoke_remote_bot_pairing)
         forms['Telegram'].addRow(btn_revoke)
         self._remote_bot_status_label=QLabel(getattr(self,'_remote_bot_notice','Не сопряжён'));self._remote_bot_status_label.setWordWrap(True);forms['Telegram'].addRow(self._remote_bot_status_label)
+        def sync_tg_ui():
+            tg_on=bool(tg_enable_cb.isChecked())
+            for w in (tg_url_edit,tg_id_edit,tg_vol_sp,btn_pair,btn_revoke,self._remote_bot_status_label):
+                _set_row_active(forms['Telegram'],w,tg_on)
+        sync_tg_ui()
         note_tg = QLabel('Секрет хранится через Windows DPAPI, привязан к URL и ID устройства. Если защита недоступна — только в памяти; для восстановления /unpair ID. Сервер: постоянный реестр при включённом NATHUD_REMOTE_REGISTRY_PATH; без него регистрации только в RAM.\nУниверсальный бот управляет любым активным источником (Feishin, SMTC, Web, Cast, DLNA).\nВнешний Telegram-бот (опционально) работает независимо от HUD.')
         note_tg.setWordWrap(True)
         forms['Telegram'].addRow(note_tg)
@@ -1008,8 +1053,8 @@ class HudSettings:
         dbl_b_cb=combo('Размеры','Размер B','double_click_alternate',[(f'{w} × {h}',[w,h]) for w,h in PRESETS],[340,95])
         def sync_dbl_ui():
             dm=dbl_cb.currentData()
-            dbl_a_cb.setEnabled(dm in ('fixed','toggle'))
-            dbl_b_cb.setEnabled(dm=='toggle')
+            _set_row_active(forms['Размеры'],dbl_a_cb,dm in ('fixed','toggle'))
+            _set_row_active(forms['Размеры'],dbl_b_cb,dm=='toggle')
         dbl_cb.currentIndexChanged.connect(lambda _: sync_dbl_ui())
         sync_dbl_ui()
         bcm_cb=combo('Оформление','Рамка / цвет','border_color_mode',[('Адаптивный','adaptive'),('Фиксированный','fixed'),('Без рамки','none')],'adaptive')
@@ -1030,21 +1075,30 @@ class HudSettings:
         bw_spins={key:spin('Оформление','Толщина рамки — '+label+' (px)', 'border_'+key,0,4,default,True) for key,label,default in [('width','общая',1),('width_nano','Nano',.5),('width_cube','Cube',1),('width_strip','Strip',.5),('width_wide','Wide',1),('width_card','Card',1.5)]}
         def sync_border_ui():
             has_border=self.cfg.get('border_color_mode','adaptive')!='none'
-            color.setEnabled(has_border); bop_spin.setEnabled(has_border); bwm_cb.setEnabled(has_border)
+            _set_row_active(forms['Оформление'],color,has_border)
+            _set_row_active(forms['Оформление'],bop_spin,has_border)
+            _set_row_active(forms['Оформление'],bwm_cb,has_border)
             is_rad_fixed=self.cfg.get('border_radius_mode','auto')=='fixed'
-            br_spins['fixed'].setEnabled(is_rad_fixed)
-            for k in ('large','medium','small'): br_spins[k].setEnabled(not is_rad_fixed)
+            _set_row_active(forms['Оформление'],br_spins['fixed'],is_rad_fixed)
+            for k in ('large','medium','small'): _set_row_active(forms['Оформление'],br_spins[k],not is_rad_fixed)
             is_bw_fixed=self.cfg.get('border_width_mode','auto')=='fixed'
-            bw_spins['width'].setEnabled(has_border and is_bw_fixed)
+            _set_row_active(forms['Оформление'],bw_spins['width'],has_border and is_bw_fixed)
             for k in ('width_nano','width_cube','width_strip','width_wide','width_card'):
-                bw_spins[k].setEnabled(has_border and not is_bw_fixed)
+                _set_row_active(forms['Оформление'],bw_spins[k],has_border and not is_bw_fixed)
         bcm_cb.currentIndexChanged.connect(lambda _: sync_border_ui())
         brm_cb.currentIndexChanged.connect(lambda _: sync_border_ui())
         bwm_cb.currentIndexChanged.connect(lambda _: sync_border_ui())
         sync_border_ui()
-        for label,key,lo,hi,default in [('Громкость, %','wheel_volume_step',1,10,5),('Прозрачность, %','wheel_opacity_step',1,10,5),('Перемотка, сек','wheel_seek_step',1,60,5),('Индикация, мс','feedback_ms',1500,8000,2500)]: spin('Мышь',label,key,lo,hi,default)
-        for label,key in [('Ctrl + ЛКМ/ПКМ — предыдущий/следующий','ctrl_mouse_nav'),('Ctrl + колесо — прозрачность','ctrl_wheel_opacity'),('Shift + колесо — перемотка','shift_wheel_seek'),('Ctrl + Alt + колесо — источник','ctrl_alt_wheel_source'),('Короткое среднее нажатие — источник','middle_click_source'),('Среднее нажатие + движение — перенос','middle_drag_move'),('Ctrl + среднее нажатие — mute','ctrl_middle_mute')]:
+        for label,key,lo,hi,default in [('Громкость, %','wheel_volume_step',1,10,5),('Прозрачность, %','wheel_opacity_step',1,10,5),('Перемотка, сек','wheel_seek_step',1,60,5)]: spin('Мышь',label,key,lo,hi,default)
+        for label,key in [('Ctrl + ЛКМ/ПКМ — предыдущий/следующий','ctrl_mouse_nav'),('Боковые кнопки мыши — пред./след. трек','mouse_xbtn_nav'),('Ctrl + колесо — прозрачность','ctrl_wheel_opacity'),('Shift + колесо — перемотка','shift_wheel_seek'),('Ctrl + Alt + колесо — источник','ctrl_alt_wheel_source'),('Среднее нажатие + движение — перенос','middle_drag_move'),('Ctrl + среднее нажатие — mute','ctrl_middle_mute')]:
             cb=QCheckBox(); cb.setChecked(bool(self.cfg.get(key,True))); cb.toggled.connect(lambda checked,k=key:commit(k,checked)); forms['Мышь'].addRow(label,cb)
+        mid_cb=QComboBox()
+        for _ml,_mv in [('Следующий источник','source'),('Следующий трек','next'),('Пауза / воспроизведение','play_pause'),('Отключить / включить звук','mute'),('Выключено','off')]: mid_cb.addItem(_ml,_mv)
+        _cur_mid=__import__('hud_actions').resolve_middle_click_action(self.cfg)
+        mid_cb.setCurrentIndex(max(0,mid_cb.findData(_cur_mid)))
+        mid_cb.currentIndexChanged.connect(lambda _: (commit('middle_click_action',mid_cb.currentData()), commit('middle_click_source',mid_cb.currentData()!='off')))
+        forms['Мышь'].addRow('Средняя кнопка (короткий клик)',mid_cb)
+        combo('Мышь','Правая кнопка по HUD','right_click_action',[('Меню настроек (стандарт)','menu'),('Следующий трек (меню: Shift+ПКМ / трей)','next')],'menu')
         combo('Источники','Громкость Feishin','feishin_native_volume',[('MPV (совместимость)',False),('Авто: Feishin API → MPV',True)],True)
         spin('Источники','Порт Feishin Remote (localhost)','feishin_remote_port',1,65535,4333)
         def _cred_status_text():
@@ -1192,8 +1246,9 @@ class HudSettings:
             sync_mixer_ui()
             self._show_toast(self.ui('Восстановлен стандартный HUD громкости Windows'))
         btn_restore_osd=QPushButton('Вернуть стандартный HUD Windows');btn_restore_osd.clicked.connect(_restore_win_osd);forms['Микшер'].addRow(btn_restore_osd)
-        check('Микшер','Приглушать музыку при голосе (Discord / Zoom)','auto_ducking_enabled',False,lambda v:(commit('auto_ducking_enabled',bool(v)),__import__('hud_actions').sync_auto_ducking(self)))
-        spin('Микшер','Сила приглушения (%)','auto_ducking_percent',10,85,50)
+        duck_cb=check('Микшер','Приглушать музыку при голосе (Discord / Zoom)','auto_ducking_enabled',False,lambda v:(commit('auto_ducking_enabled',bool(v)),__import__('hud_actions').sync_auto_ducking(self),_set_row_active(forms['Микшер'],duck_pct_sp,bool(v))))
+        duck_pct_sp=spin('Микшер','Сила приглушения (%)','auto_ducking_percent',10,85,50)
+        _set_row_active(forms['Микшер'],duck_pct_sp,bool(duck_cb.isChecked()))
         mixer_hint=QLabel('В режиме трея: ЛКМ — микшер, ПКМ — меню, колёсико — громкость, нажатие колеса — мут. Если иконка скрыта в «^», перетащите её на панель задач.');mixer_hint.setWordWrap(True);forms['Микшер'].addRow(mixer_hint)
         # User Plugins tab (strictly disabled by default; zero folder scan when off)
         plugins_enable_cb=check('Плагины','Включить пользовательские плагины','user_plugins_enabled',False,lambda v:(commit('user_plugins_enabled',v),__import__('hud_actions').sync_user_plugins(self),refresh_plugins_ui()))
@@ -1253,7 +1308,8 @@ class HudSettings:
                 it=pl_list_lay.takeAt(0)
                 if it.widget():it.widget().deleteLater()
             on=bool(plugins_enable_cb.isChecked())
-            btn_pl_refresh.setEnabled(on)
+            _set_row_active(forms['Плагины'],btn_pl_refresh,on)
+            _set_row_active(forms['Плагины'],pl_list_host,on)
             if not on:return
             pm=__import__('hud_actions').sync_user_plugins(self)
             items=pm.list_plugins() if pm is not None else []
@@ -1293,8 +1349,10 @@ class HudSettings:
             mode=__import__('hud_actions').get_audio_mixer_mode(self.cfg)
             on=mode!='off'
             rep=mode=='replace'
-            for w in (mixer_preset_cb,mixer_opacity_sp,mixer_inactive_cb,mixer_meters_cb,btn_open_mixer,btn_reset_mixer_sizes,btn_reset_mixer):w.setEnabled(on)
-            for w in (osd_mode_cb,osd_step_sp,btn_restore_osd):w.setEnabled(rep)
+            for w in (mixer_preset_cb,mixer_opacity_sp,mixer_inactive_cb,mixer_meters_cb,btn_open_mixer,btn_reset_mixer_sizes,btn_reset_mixer):_set_row_active(forms['Микшер'],w,on)
+            for w in (osd_mode_cb,osd_step_sp,btn_restore_osd):_set_row_active(forms['Микшер'],w,rep)
+            _set_row_active(forms['Микшер'],duck_cb,on)
+            _set_row_active(forms['Микшер'],duck_pct_sp,on and bool(duck_cb.isChecked()))
             if 'btn_visible_mixer' in button_checks:button_checks['btn_visible_mixer'].setEnabled(on)
         sync_mixer_ui()
         def sync_check(widget,value):
@@ -1306,7 +1364,7 @@ class HudSettings:
             for k,box in button_checks.items():sync_check(box,self.cfg.get(k,True))
         button=QPushButton('Расширенный редактор кнопок…');button.clicked.connect(advanced_buttons);forms['Кнопки'].addRow(button)
         note=QLabel('Основные Prev / Play / Next и перемотка сохраняются в компактных режимах, где хватает места.');note.setWordWrap(True);forms['Кнопки'].addRow(note)
-        check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None)
+        hk_enable_cb=check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:(self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None, sync_hk_ui()))
         hotkey_form=forms['Хоткеи']; hotkey_edits={}
         keys=normalize_bindings(self.cfg.get('global_hotkey_bindings'))
         hk_help=QLabel('Введите сочетание, например Ctrl+Shift+F8. Пустое поле отключает действие. Поддерживаются Ctrl / Alt / Shift / Win, A–Z, 0–9, F1–F24 (кроме F12), стрелки, Space, Home, End, PageUp, PageDown, Grave.');hk_help.setWordWrap(True);hotkey_form.addRow(hk_help)
@@ -1340,6 +1398,11 @@ class HudSettings:
             hk_error.setText('Стандартные сочетания подготовлены. Нажмите «Применить».');localize_property(hk_error,'text',hk_error.text,hk_error.setText,self.ui)
         apply_btn=QPushButton('Применить / повторить регистрацию');apply_btn.setObjectName('applyGlobalHotkeys');apply_btn.clicked.connect(apply_hotkeys);hotkey_form.addRow(apply_btn)
         reset_btn=QPushButton('Стандартные сочетания');reset_btn.clicked.connect(reset_hotkeys);hotkey_form.addRow(reset_btn)
+        def sync_hk_ui():
+            hk_on=bool(hk_enable_cb.isChecked())
+            for w in (hk_help,*hotkey_edits.values(),hk_error,apply_btn,reset_btn):
+                _set_row_active(hotkey_form,w,hk_on)
+        sync_hk_ui()
         hk_timer=QTimer(dlg);hk_timer.setInterval(250);hk_timer.timeout.connect(refresh_hotkey_status);hk_timer.start();refresh_hotkey_status()
         def lan_toggle(enabled):
             self.cfg['network_media_enabled']=bool(enabled)
@@ -1350,6 +1413,33 @@ class HudSettings:
         def manage_devices():
             self._show_network_device_dialog();sync_check(lan_check,self.cfg.get('network_media_enabled',False))
         button=QPushButton('Управление сетевыми устройствами…');button.clicked.connect(manage_devices);forms['Устройства'].addRow(button)
+        t_hdr=QLabel('Тайминги и всплывающие подсказки'); t_hdr.setStyleSheet('font-weight:bold;margin-top:6px;'); forms['Дополнительно'].addRow(t_hdr)
+        t_specs=(
+            ('Сообщения и тосты (мс)','feedback_ms',400,8000,2500,100),
+            ('Плашка громкости у HUD (мс)','vol_badge_ms',400,5000,1500,100),
+            ('Системный Volume OSD (мс)','volume_osd_ms',400,5000,1800,100),
+            ('Задержка подсказок (мс)','tooltip_delay_ms',0,1500,180,50),
+            ('Сворачивание Dynamic Pill (мс)','pill_collapse_ms',300,5000,1200,100),
+        )
+        t_spins={}
+        def _apply_tt(val):
+            __import__('hud_theme').set_tooltip_delay(__import__('qt_compat.QtWidgets',fromlist=['QApplication']).QApplication.instance(), val)
+        for _lbl,_k,_lo,_hi,_def,_st in t_specs:
+            _sp=QSpinBox(); _sp.setRange(_lo,_hi); _sp.setSingleStep(_st); _sp.setValue(int(self.cfg.get(_k,_def)))
+            if _k=='tooltip_delay_ms':
+                _sp.valueChanged.connect(lambda v,k=_k:(commit(k,v),_apply_tt(v)))
+            else:
+                _sp.valueChanged.connect(lambda v,k=_k:commit(k,v))
+            forms['Дополнительно'].addRow(_lbl,_sp); t_spins[_k]=(_sp,_def)
+        def _reset_timings():
+            for _k,(_sp,_def) in t_spins.items():
+                prev=_sp.blockSignals(True)
+                try:_sp.setValue(_def)
+                finally:_sp.blockSignals(prev)
+                commit(_k,_def)
+            _apply_tt(180)
+            self._show_toast(self.ui('Тайминги сброшены'))
+        btn_rst_t=QPushButton('Сбросить тайминги по умолчанию'); btn_rst_t.clicked.connect(_reset_timings); forms['Дополнительно'].addRow(btn_rst_t)
         # Keep legacy actions accessible, but KEEP THE POPUP FLAG when reparenting.
         # QWidget.setParent(parent) resets window flags and can expose a menu at (0,0).
         legacy=self._build_full_settings_menu(); legacy.setParent(dlg,Qt.WindowType.Popup);legacy.hide()
@@ -1375,13 +1465,17 @@ class HudSettings:
                         item=form.itemAt(i,role)
                         if item and item.widget() and item.widget() not in ws:ws.append(item.widget())
                     corpus=' '.join(w.text() for w in ws if hasattr(w,'text')).casefold()
-                    visible=not q or q in corpus or q in tabs.tabText(index).casefold()
+                    row_hidden=any(bool(w.property('_nathud_row_hidden')) for w in ws)
+                    visible=(q in corpus or q in tabs.tabText(index).casefold()) if q else (not row_hidden)
                     matches += int(visible)
                     for w in ws:w.setVisible(visible)
-                enabled=not q or bool(matches);tabs.setTabEnabled(index,enabled);nav.item(index).setHidden(not enabled)
+                if q:
+                    enabled=bool(matches);tabs.setTabEnabled(index,enabled);nav.item(index).setHidden(not enabled)
+            _sync_nav_tabs(q)
             if q and not tabs.isTabEnabled(tabs.currentIndex()):
                 for index in range(tabs.count()):
                     if tabs.isTabEnabled(index):tabs.setCurrentIndex(index);break
+        all_tabs_chk.toggled.connect(lambda v:(commit('settings_show_all_tabs',bool(v)), filter_rows(search.text())))
         search.textChanged.connect(filter_rows)
         close=QPushButton('Готово'); close.clicked.connect(dlg.accept); root.addWidget(close)
         def translate_settings():

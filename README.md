@@ -6,7 +6,6 @@
 
 **Zero Alt-Tab floating music HUD overlay for Windows 10 / Windows 11**
 
-[![CI](https://github.com/NatOdUa/NatHUD/actions/workflows/ci.yml/badge.svg)](https://github.com/NatOdUa/NatHUD/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/NatOdUa/NatHUD?include_prereleases&label=Release)](https://github.com/NatOdUa/NatHUD/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)

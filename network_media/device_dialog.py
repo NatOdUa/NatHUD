@@ -169,6 +169,8 @@ class NetworkMediaDeviceDialog(QDialog):
         self.btn_add_mock = QPushButton(self.ui("🧪 Добавить Mock"))
         self.btn_add_mock.setToolTip(self.ui("Добавить тестовое виртуальное устройство для проверки без проектора"))
         self.btn_add_mock.clicked.connect(self._on_add_mock_clicked)
+        import os as _os
+        self.btn_add_mock.setVisible(_os.environ.get('NATHUD_DEV') == '1')
         act_row.addWidget(self.btn_add_mock)
 
         act_row.addStretch()

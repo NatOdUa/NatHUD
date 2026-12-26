@@ -187,7 +187,11 @@ class HudStateView:
             if badge is None:
                 badge = VolumeHudBadge(None)
                 self._vol_badge = badge
-            badge.show_volume(self, v, subtitle=sub, theme=getattr(self, 'current_theme', None), duration_ms=1500)
+            try:
+                dur = max(400, min(5000, int(self.cfg.get('vol_badge_ms', 1500) or 1500)))
+            except (ValueError, TypeError, OverflowError):
+                dur = 1500
+            badge.show_volume(self, v, subtitle=sub, theme=getattr(self, 'current_theme', None), duration_ms=dur)
 
     def _preview_volume_delta(self, delta, current_override=None):
         scope = self._seek_drag_scope()
@@ -440,15 +444,16 @@ class HudStateView:
             self._collect_lyrics()
             key=lyrics_key(raw_title,format_artists(raw_artist),dur)
             text=self._lyrics_cache.get(key,(None,None))[1]
-            if self.lyrics_win.isVisible() and not text:self._async_fetch_lrclib(raw_title,format_artists(raw_artist),dur)
+            lw = self.__dict__.get('_lyrics_win')
+            if lw is not None and lw.isVisible() and not text:self._async_fetch_lrclib(raw_title,format_artists(raw_artist),dur)
             changed=bool(getattr(self,'_lyrics_result_changed',False))
             self._lyrics_result_changed=False
             if key!=self._current_lyrics_identity or text!=self._current_lyrics or changed:
                 self._current_lyrics_identity=key;self._current_lyrics=text
-                if text or getattr(self,'_lyrics_loading_key',None)!=key:
-                    self.lyrics_win.update_lyrics(raw_title,format_artists(raw_artist),text)
-        elif self.lyrics_win.isVisible():
-            self.lyrics_win.hide()
+                if lw is not None and (text or getattr(self,'_lyrics_loading_key',None)!=key):
+                    lw.update_lyrics(raw_title,format_artists(raw_artist),text)
+        elif self.__dict__.get('_lyrics_win') is not None and self._lyrics_win.isVisible():
+            self._lyrics_win.hide()
         if hasattr(self,'strip_vol_slider'):
             self.strip_vol_slider.setEnabled(has_vol and vol_pct is not None)
             if vol_pct is not None:slider_update(self.strip_vol_slider,100,vol_pct)
@@ -720,8 +725,9 @@ class HudStateView:
                     label.setPixmap(create_default_cover_pixmap(max(1,label.width()),6,self.devicePixelRatioF()))
                 self._update_ambient_glow(None)
             self._was_remote_active = True
-            if hasattr(self, 'karaoke_ribbon'):
-                self.karaoke_ribbon.hide()
+            kr = self.__dict__.get('_karaoke_ribbon')
+            if kr is not None:
+                kr.hide()
             self._sync_remote_state()
             self._render_feedback()
             self._sync_remote_bot_tick()
@@ -1050,29 +1056,32 @@ class HudStateView:
                 if plain_lrc:
                     effective_lyrics = plain_lrc
 
-        if not effective_lyrics and raw_title and self.lyrics_win.isVisible():
+        lw = self.__dict__.get('_lyrics_win')
+        if not effective_lyrics and raw_title and lw is not None and lw.isVisible():
             self._async_fetch_lrclib(raw_title, cleaned_artist, dur)
         lyrics_changed = bool(getattr(self, '_lyrics_result_changed', False))
         self._lyrics_result_changed = False
         if effective_lyrics != self._current_lyrics or l_key != self._current_lyrics_identity or lyrics_changed:
             self._current_lyrics_identity = l_key
             self._current_lyrics = effective_lyrics
-            if effective_lyrics or getattr(self, '_lyrics_loading_key', None) != l_key:
-                self.lyrics_win.update_lyrics(raw_title, cleaned_artist, effective_lyrics)
+            if lw is not None and (effective_lyrics or getattr(self, '_lyrics_loading_key', None) != l_key):
+                lw.update_lyrics(raw_title, cleaned_artist, effective_lyrics)
 
         # Live Karaoke Ribbon (LRCLIB Synced Lyrics)
         if self.cfg.get('enable_karaoke_lyrics', False) and raw_title:
             lrc_line = self._get_current_karaoke_line(raw_title, cleaned_artist, dur, pos)
             if lrc_line:
-                rx = self.x() + (self.width() - self.karaoke_ribbon.width()) // 2
-                ry = max(8, self.y() - self.karaoke_ribbon.height() - 4)
-                self.karaoke_ribbon.move(rx, ry)
-                self.karaoke_ribbon.set_line(lrc_line, getattr(self, '_current_dominant_color', None))
-            else:
-                self.karaoke_ribbon.hide()
+                kr = self.karaoke_ribbon
+                rx = self.x() + (self.width() - kr.width()) // 2
+                ry = max(8, self.y() - kr.height() - 4)
+                kr.move(rx, ry)
+                kr.set_line(lrc_line, getattr(self, '_current_dominant_color', None))
+            elif self.__dict__.get('_karaoke_ribbon') is not None:
+                self._karaoke_ribbon.hide()
         else:
-            if hasattr(self, 'karaoke_ribbon') and self.karaoke_ribbon.isVisible():
-                self.karaoke_ribbon.hide()
+            kr = self.__dict__.get('_karaoke_ribbon')
+            if kr is not None and kr.isVisible():
+                kr.hide()
 
         self._render_feedback()
         # 2. Play / Pause status

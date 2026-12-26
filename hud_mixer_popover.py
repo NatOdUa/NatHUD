@@ -10,6 +10,7 @@ from __future__ import annotations
 import ctypes
 import os
 import sys
+import time
 from typing import Optional
 
 from qt_compat.QtCore import QEvent, QFileInfo, QPoint, QRect, Qt, QTimer
@@ -448,6 +449,8 @@ class AudioMixerWidget(QWidget):
         self._dragging_slider = False
         self._building_ui = False
         self._last_device_sig = None
+        self._last_deact_hide_ts = 0.0
+        self._suppress_next_toggle_until = 0.0
 
         self.setWindowFlags(
             Qt.WindowType.Tool
@@ -1437,7 +1440,32 @@ class AudioMixerWidget(QWidget):
         y = max(area.top() + 4, min(y, area.bottom() - self.height() - 4))
         self.move(x, y)
 
+    def _cursor_over_controller_mixer_btn(self) -> bool:
+        ctrl = self.controller
+        if ctrl is None:
+            return False
+        pos = QCursor.pos()
+        strip_extras = getattr(ctrl, '_strip_extras', None) or {}
+        candidates = (
+            getattr(ctrl, 'mixer_btn', None),
+            getattr(ctrl, 'card_mixer_btn', None),
+            strip_extras.get('mixer') if isinstance(strip_extras, dict) else None,
+        )
+        for btn in candidates:
+            if btn is None:
+                continue
+            try:
+                if btn.isVisible():
+                    tl = btn.mapToGlobal(QPoint(0, 0))
+                    if QRect(tl.x(), tl.y(), btn.width(), btn.height()).contains(pos):
+                        return True
+            except Exception:
+                continue
+        return False
+
     def show_smart(self, anchor: str = 'hud'):
+        self._last_deact_hide_ts = 0.0
+        self._suppress_next_toggle_until = 0.0
         self.apply_opacity()
         self.refresh_from_backend()
         self._position_near_controller(anchor=anchor)
@@ -1542,6 +1570,10 @@ class AudioMixerWidget(QWidget):
             if not self.isActiveWindow() and not self._detached and not self._menu_open:
                 active_pop = QApplication.activePopupWidget()
                 if active_pop is None:
+                    now = time.monotonic()
+                    self._last_deact_hide_ts = now
+                    if self._cursor_over_controller_mixer_btn():
+                        self._suppress_next_toggle_until = now + 1.0
                     self.hide()
         super().changeEvent(event)
 
