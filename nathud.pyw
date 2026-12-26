@@ -325,7 +325,7 @@ DEFAULT_CONFIG = {
     "border_color_mode": "adaptive", "border_color_fixed": "#7aa2f7", "border_opacity": 80,
     "feedback_ms": 2500, "vol_badge_ms": 1500, "volume_osd_ms": 1800, "tooltip_delay_ms": 180, "pill_collapse_ms": 1200, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
     "double_click_mode": "off", "double_click_preset": [340,95], "double_click_alternate": [68,54],
-    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "right_click_action": "menu", "mouse_xbtn_nav": True,
+    "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
     "shift_wheel_seek": True, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
     "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,

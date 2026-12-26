@@ -1,6 +1,6 @@
 ﻿# WinGet Manifest Template (submit to microsoft/winget-pkgs after tagging a GitHub Release)
 PackageIdentifier: NatOdUa.NatHUD
-PackageVersion: 2.30.0
+PackageVersion: 2.31.0
 PackageLocale: en-US
 Publisher: NAT (nertyog)
 PublisherUrl: https://github.com/NatOdUa
@@ -22,7 +22,7 @@ Installers:
   - Architecture: x64
     InstallerType: inno
     Scope: user
-    InstallerUrl: https://github.com/NatOdUa/NatHUD/releases/download/v2.30.0/NatHUD_Setup_v2.30.0.exe
-    InstallerSha256: FB52ED875A1B5CFD287C81FA494DA7920EC755B563D6D5154F099EA849107BDB
+    InstallerUrl: https://github.com/NatOdUa/NatHUD/releases/download/v2.31.0/NatHUD_Setup_v2.31.0.exe
+    InstallerSha256: 02488E9E0745C5C59D5E24C939CFEC84EF75E15591CFCB857C379298C820C7AB
 ManifestType: singleton
 ManifestVersion: 1.6.0

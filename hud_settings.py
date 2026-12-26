@@ -739,38 +739,8 @@ class HudSettings:
     def contextMenuEvent(self,event):
         if getattr(self,'_suppress_next_context_menu',False):
             self._suppress_next_context_menu=False; return
-        menu=QMenu(self); menu.setStyleSheet(get_menu_stylesheet(self.current_theme))
-        menu.addAction('Источник / выбрать плеер',lambda:self._show_sessions_menu(QCursor.pos()))
-        self._add_browser_actions(menu)
-        self._build_network_media_submenu(menu)
-        self._add_window_layer_menu(menu)
-        edge=menu.addMenu('Края экрана')
-        for title,checked,callback in [('Магнит (без скрытия)',self.snap_to_edges,self._toggle_snap_to_edges),('Автоскрытие за край',self.cfg.get('edge_dock_enabled',False),self._toggle_edge_dock)]:
-            a=edge.addAction(title); a.setCheckable(True); a.setChecked(checked); a.triggered.connect(callback)
-        transport=menu.addMenu('Воспроизведение')
-        for title,fn in [('Предыдущее медиа',self._on_prev_clicked),('Play / Pause',self._toggle_play_pause),('Следующее медиа',self._on_next_clicked),('−5 секунд',lambda:self._step_seek(-5)),('+5 секунд',lambda:self._step_seek(5)),('Mute',self._toggle_mute)]: transport.addAction(title,fn)
-        __import__('hud_actions').build_sleep_timer_submenu(self, menu)
-        legacy=self._build_full_settings_menu()
-        for a in legacy.actions():
-            t=a.text().lower()
-            if any(k in t for k in ('пресеты размера','темы оформления','скорость воспроизведения','поверх всех окон','зафиксировать','избранн','повтор','текст песни','прозрачность')):
-                menu.addAction(a)
-        menu.addSeparator(); menu.addAction('Конструктор макета…',self._open_custom_layout_wizard)
-        act_cl=menu.addAction('Свой макет HUD'); act_cl.setCheckable(True); act_cl.setChecked(bool(self.cfg.get('custom_layout_enabled',False))); act_cl.triggered.connect(self._toggle_custom_layout)
-        menu.addAction('Диагностика подключений…',lambda:__import__('hud_diagnostics').open_diagnostics_dialog(self))
-        menu.addAction('Мастер настройки…',lambda:__import__('hud_onboarding').open_onboarding_wizard(self))
-        menu.addAction('Восстановить видимость (100%)',lambda:self._set_opacity(1.0)); menu.addAction('Все настройки…',self._open_organized_settings)
-        language_menu=menu.addMenu(tr('menu_lang','ru'))
-        for code,name in LANGUAGES:
-            action=language_menu.addAction(name)
-            action.setCheckable(True);action.setChecked(code==self.current_lang)
-            action.setProperty('nathud_language_option',code)
-            action.triggered.connect(lambda checked=False,c=code:self._set_language(c))
-        menu.addAction(tr('about_support','ru'), self._open_support_dialog)
-        menu.addAction(tr('menu_about','ru'), self._open_about_dialog)
-        menu.addAction('Свернуть в трей',self._manual_hide); menu.addAction('Выход',self._quit_app)
-        self._localize_menu(menu)
-        menu.exec(event.globalPos()); menu.deleteLater(); legacy.deleteLater()
+        menu=__import__('hud_context_menu').build_hud_context_menu(self, support_cb=self._open_support_dialog)
+        menu.exec(event.globalPos()); menu.deleteLater()
 
 
     def _open_organized_settings(self):
@@ -1363,6 +1333,13 @@ class HudSettings:
             self._open_button_config_dialog()
             for k,box in button_checks.items():sync_check(box,self.cfg.get(k,True))
         button=QPushButton('Расширенный редактор кнопок…');button.clicked.connect(advanced_buttons);forms['Кнопки'].addRow(button)
+        menu_preset_cb=combo('Кнопки','Меню ПКМ','context_menu_preset',[('Компактное (по умолч.)','compact'),('Минимализм','minimal'),('Классическое (развёрнутое)','classic'),('Свой набор','custom')],'compact')
+        def _open_menu_builder():
+            __import__('hud_context_menu').open_context_menu_builder_dialog(self, dlg)
+            prev=menu_preset_cb.blockSignals(True)
+            try:menu_preset_cb.setCurrentIndex(max(0,menu_preset_cb.findData(self.cfg.get('context_menu_preset','compact'))))
+            finally:menu_preset_cb.blockSignals(prev)
+        btn_menu_builder=QPushButton('Настроить меню ПКМ…');btn_menu_builder.clicked.connect(_open_menu_builder);forms['Кнопки'].addRow(btn_menu_builder)
         note=QLabel('Основные Prev / Play / Next и перемотка сохраняются в компактных режимах, где хватает места.');note.setWordWrap(True);forms['Кнопки'].addRow(note)
         hk_enable_cb=check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:(self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None, sync_hk_ui()))
         hotkey_form=forms['Хоткеи']; hotkey_edits={}

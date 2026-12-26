@@ -81,6 +81,14 @@ def normalize_config(raw, defaults):
         cfg['mixer_audio_profiles']=sanitize_audio_profiles(cfg.get('mixer_audio_profiles'))
     except Exception:
         cfg['mixer_audio_profiles']={}
+    try:
+        from hud_context_menu import sanitize_context_menu_config
+        sanitize_context_menu_config(cfg)
+    except Exception:
+        cfg['context_menu_preset']='compact'
+        cfg['context_menu_items']={}
+        cfg['context_menu_order']=[]
+        cfg['context_menu_smart_active']=True
     return cfg
 
 

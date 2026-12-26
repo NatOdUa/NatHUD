@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.31.0] - 2026-12-26
+
+### Added
+- **Compact Context Menu (`hud_context_menu.py`):** Default right-click menu reduced to ~8–10 clean rows (`source`, `mixer`, 3 grouped submenus `Playback / View & window / Tools`, `Settings`, `Hide to tray`, `Exit`) with zero empty submenus and zero duplicate separators.
+- **Interactive Context Menu Builder (`Settings → Buttons → Customize context menu…`):** 4 presets (`compact`, `minimal`, `classic`, `custom`), 3-state placement per item (`root / sub / hidden` — zero duplicates), `↑ / ↓` ordering, locked mandatory items (`Settings`, `Exit`), smart auto-elevation of active locks / sleep timer into root, and live root/submenu/hidden counter.
+- **12-Language Localization:** Added all 23 new context menu and builder labels across all 12 supported locales (`850/850` exact entries, `31/31` dynamic prefixes, `RU` notation only).
+
 ## v2.30.0 (2026-12-26)
 
 ### Added
