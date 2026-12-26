@@ -71,7 +71,7 @@ class _FakeView(HudStateView):
         self._scope = scope
         self._vol_hold = None
         self._mixer_snapshot = mixer_snap or (None, None, None, None)
-        self._mpv_poller = NS(current=lambda: ({'volume': mpv_vol} if mpv_vol is not None else {}))
+        self._mpv_poller = NS(current=lambda: ({'volume': mpv_vol} if mpv_vol is not None else {}), updated_at=None)
         self.vol_slider = _FakeSlider(vol)
         self.card_vol_slider = _FakeSlider(vol)
         self.strip_vol_slider = _FakeSlider(vol)
@@ -360,6 +360,67 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         self.assertEqual(len(scheduled), 1)
         self.assertEqual(scheduled[0][0], 0)
         self.assertIs(scheduled[0][1], gui._sync_state)
+
+    def test_mpv_stale_poller_never_snaps_slider_back_after_ack(self):
+        scope = ('mpv', r'\\.\pipe\mpvserver-1', 'song.flac', ('p', 1))
+        view = _FakeView(scope, vol=50, mpv_vol=50)
+        view._local_transport = NS(has_pending=lambda *kinds: False)
+        now = time.monotonic()
+        view._preview_volume_delta(30)  # 50 -> 80
+        self.assertEqual(view.vol_slider.value(), 80)
+        # ACK clears _vol_hold and records _last_confirmed_vol
+        self.assertTrue(view._apply_acknowledged_volume_ui(scope, 80, 'MPV'))
+        ack_ts = view._last_confirmed_vol[2]
+        self.assertIsNone(view._vol_hold)
+        # Stale poll with updated_at BEFORE ack_ts must NOT snap back to 50
+        stale_v, stale_obs = view._confirmed_volume_override(scope, 50, ack_ts - 0.2, ack_ts + 0.05)
+        self.assertEqual(stale_v, 80)
+        self.assertEqual(stale_obs, ack_ts)
+        # Fresh poll AFTER ack_ts takes over cleanly
+        fresh_v, fresh_obs = view._confirmed_volume_override(scope, 79, ack_ts + 0.2, ack_ts + 0.25)
+        self.assertEqual(fresh_v, 79)
+        self.assertEqual(fresh_obs, ack_ts + 0.2)
+        # Different scope never inherits override
+        other_v, _ = view._confirmed_volume_override(('mpv', 'other', 'x', 2), 40, ack_ts - 0.2, ack_ts + 0.05)
+        self.assertEqual(other_v, 40)
+
+    def test_browser_inflight_volume_holds_preview_until_settled(self):
+        scope = ('remote', 'browser', 1, 's1|html:1')
+        view = _FakeView(scope, vol=50)
+        view._browser_volume_ids = {'cmd-1', 'cmd-2'}
+        view.remote_mgr = NS(last_snapshot=NS(timestamp=time.monotonic() - 0.1))
+        view._preview_volume_delta(10, current_override=50)
+        self.assertTrue(view._has_pending_browser_volume())
+        self.assertEqual(view._vol_hold.goal, 60)
+        # Intermediate heartbeat with lagging volume and observed_at=None must NOT clear _vol_hold
+        disp, hold = view._vol_hold.display(scope, 55, time.monotonic(), None if view._has_pending_browser_volume() else time.monotonic(), tolerance=1.)
+        self.assertEqual(disp, 60)
+        self.assertIsNotNone(hold)
+        # Once settled, newer _last_confirmed_vol protects against stale snapshot
+        view._browser_volume_ids.clear()
+        self.assertFalse(view._has_pending_browser_volume())
+        ack_ts = time.monotonic()
+        view._last_confirmed_vol = (scope, 60, ack_ts)
+        view._vol_hold = None
+        view.remote_mgr = NS(last_snapshot=NS(timestamp=ack_ts - 0.3))
+        # Next wheel tick starts from 60, not stale 50
+        view._preview_volume_delta(5, current_override=50)
+        self.assertEqual(view._vol_hold.goal, 65)
+
+    def test_mixer_popover_wheel_write_hold_prevents_poll_snapback(self):
+        from hud_mixer_popover import AudioMixerWidget
+        fake = NS(_vol_write_hold={})
+        fake._vol_write_hold['_master'] = (75, time.monotonic() + 0.65)
+        # Lagging backend poll (50) is held at 75
+        self.assertEqual(AudioMixerWidget._effective_polled_volume(fake, '_master', 50), 75)
+        self.assertIn('_master', fake._vol_write_hold)
+        # Matching backend poll (74 within ±1) releases hold cleanly
+        self.assertEqual(AudioMixerWidget._effective_polled_volume(fake, '_master', 74), 74)
+        self.assertNotIn('_master', fake._vol_write_hold)
+        # Expired hold always returns reported value
+        fake._vol_write_hold['_master'] = (80, time.monotonic() - 0.1)
+        self.assertEqual(AudioMixerWidget._effective_polled_volume(fake, '_master', 42), 42)
+        self.assertNotIn('_master', fake._vol_write_hold)
 
 
 class TestTooltipStylesheetScoping(unittest.TestCase):

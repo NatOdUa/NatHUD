@@ -447,6 +447,7 @@ class AudioMixerWidget(QWidget):
         self._detached = isinstance(_saved_pos, (list, tuple)) and len(_saved_pos) == 2
         self._menu_open = False
         self._dragging_slider = False
+        self._vol_write_hold: dict[str, tuple[int, float]] = {}
         self._building_ui = False
         self._last_device_sig = None
         self._last_deact_hide_ts = 0.0
@@ -837,6 +838,7 @@ class AudioMixerWidget(QWidget):
         if hasattr(self.controller, '_persist_settings'):
             self.controller._persist_settings()
         self._sync_preset_buttons()
+        self._vol_write_hold.clear()
         self._rendered_sig = None
         if self._snapshot is not None:
             self.apply_snapshot(self._snapshot)
@@ -860,12 +862,24 @@ class AudioMixerWidget(QWidget):
 
     def _set_volume(self, key: str, pct: int):
         v = clamp_percent(pct)
+        self._vol_write_hold[key] = (v, time.monotonic() + 0.65)
         if key == '_master':
             self._backend.set_master_volume(v)
         else:
             self._backend.set_app_volume(key, v)
         if key in self._controls and 'pct' in self._controls[key]:
             self._controls[key]['pct'].setText(f'{v}%')
+
+    def _effective_polled_volume(self, key: str, reported: int) -> int:
+        rep = clamp_percent(reported)
+        hold = self._vol_write_hold.get(key)
+        if hold is None:
+            return rep
+        target, deadline = hold
+        if time.monotonic() >= deadline or abs(rep - target) <= 1:
+            self._vol_write_hold.pop(key, None)
+            return rep
+        return target
 
     def _set_mute(self, key: str, muted: bool):
         if key == '_master':
@@ -1292,15 +1306,16 @@ class AudioMixerWidget(QWidget):
         muted_c = t.get('text_muted', '#8b95b0')
         if '_master' in self._controls:
             c = self._controls['_master']
+            m_vol = self._effective_polled_volume('_master', snap.master_volume)
             if 'nano' in c:
-                c['nano'].update_state('Master', snap.master_volume, snap.master_muted, snap.master_peak if self._show_meters() else 0.0, t)
+                c['nano'].update_state('Master', m_vol, snap.master_muted, snap.master_peak if self._show_meters() else 0.0, t)
             else:
-                if 'slider' in c and not self._dragging_slider and c['slider'].value() != snap.master_volume:
+                if 'slider' in c and not self._dragging_slider and c['slider'].value() != m_vol:
                     prev = c['slider'].blockSignals(True)
-                    c['slider'].setValue(snap.master_volume)
+                    c['slider'].setValue(m_vol)
                     c['slider'].blockSignals(prev)
                 if 'pct' in c:
-                    c['pct'].setText('🔇' if snap.master_muted and self._preset() != 'console' else f'{snap.master_volume}%')
+                    c['pct'].setText('🔇' if snap.master_muted and self._preset() != 'console' else f'{m_vol}%')
                     c['pct'].setStyleSheet(f'color: {muted_c if snap.master_muted else text_c};')
                 if 'btn' in c:
                     if self._preset() == 'console':
@@ -1313,15 +1328,16 @@ class AudioMixerWidget(QWidget):
             c = self._controls.get(ch.key)
             if not c:
                 continue
+            ch_vol = self._effective_polled_volume(ch.key, ch.volume)
             if 'nano' in c:
-                c['nano'].update_state(('★ ' if ch.pinned else '') + ch.name, ch.volume, ch.muted, ch.peak if self._show_meters() else 0.0, t, self._app_icon(ch))
+                c['nano'].update_state(('★ ' if ch.pinned else '') + ch.name, ch_vol, ch.muted, ch.peak if self._show_meters() else 0.0, t, self._app_icon(ch))
             else:
-                if 'slider' in c and not self._dragging_slider and c['slider'].value() != ch.volume:
+                if 'slider' in c and not self._dragging_slider and c['slider'].value() != ch_vol:
                     prev = c['slider'].blockSignals(True)
-                    c['slider'].setValue(ch.volume)
+                    c['slider'].setValue(ch_vol)
                     c['slider'].blockSignals(prev)
                 if 'pct' in c:
-                    c['pct'].setText('🔇' if ch.muted and self._preset() != 'console' else f'{ch.volume}%')
+                    c['pct'].setText('🔇' if ch.muted and self._preset() != 'console' else f'{ch_vol}%')
                     c['pct'].setStyleSheet(f'color: {muted_c if ch.muted else text_c};')
                 if 'name' in c:
                     is_bold = self._preset() == 'console'

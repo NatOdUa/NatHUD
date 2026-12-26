@@ -3253,10 +3253,13 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             self._relative_intent.clear()
             self._show_temp_cube_status('Команда не подтверждена')
         elif is_volume:
+            if ids:return
             snap=self.remote_mgr.last_snapshot
             if snap and snap.connection_state==ConnectionState.READY and snap.volume_pct is not None and (scope[2] is None or abs(snap.volume_pct-scope[2])<=1):
                 label = ('Медиа вкладки' if '|html:' in (snap.session_id or '') else 'Видео (YouTube)') if dev.protocol == 'browser' else 'Плеер'
-                self._show_temp_cube_status(f'{label}: {snap.volume_pct}%')
+                self._last_confirmed_vol=(self._seek_drag_scope(),int(round(snap.volume_pct)),time.monotonic()); self._vol_hold=None
+                if hasattr(self,'_apply_volume_widgets'): self._apply_volume_widgets(snap.volume_pct); (self._show_volume_badge(snap.volume_pct,label) if hasattr(self,'_show_volume_badge') else None)
+                else: self._show_temp_cube_status(f'{label}: {snap.volume_pct}%')
             else:self._show_temp_cube_status('Громкость отправлена, ожидается состояние')
 
     def _open_custom_layout_wizard(self): __import__('hud_custom_layout').open_custom_layout_wizard(self)

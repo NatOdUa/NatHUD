@@ -193,6 +193,16 @@ class HudStateView:
                 dur = 1500
             badge.show_volume(self, v, subtitle=sub, theme=getattr(self, 'current_theme', None), duration_ms=dur)
 
+    def _confirmed_volume_override(self, scope, actual, observed_at, now):
+        last = getattr(self, '_last_confirmed_vol', None)
+        if (scope is not None and last is not None and last[0] == scope
+                and now - last[2] <= 2.5 and (observed_at is None or observed_at < last[2])):
+            return last[1], last[2]
+        return actual, observed_at
+
+    def _has_pending_browser_volume(self):
+        return bool(getattr(self, '_browser_volume_ids', None))
+
     def _preview_volume_delta(self, delta, current_override=None):
         scope = self._seek_drag_scope()
         if scope is None or not finite(delta):
@@ -203,7 +213,13 @@ class HudStateView:
         if hold is not None and hold.scope == scope and now < hold.deadline and finite(hold.goal):
             base = hold.goal
         elif current_override is not None and finite(current_override):
-            base = current_override
+            last = getattr(self, '_last_confirmed_vol', None)
+            snap_ts = getattr(getattr(getattr(self, 'remote_mgr', None), 'last_snapshot', None), 'timestamp', None)
+            if (last is not None and last[0] == scope and now - last[2] <= 2.0
+                    and (snap_ts is None or last[2] > snap_ts)):
+                base = last[1]
+            else:
+                base = current_override
         elif isinstance(scope, tuple) and scope:
             last = getattr(self, '_last_confirmed_vol', None)
             if scope[0] == 'mpv':
@@ -361,7 +377,9 @@ class HudStateView:
             if getattr(self,'_seek_hold',None) is not None:
                 preview=self._preview_value('seek',snap.position_s,snap.timestamp)
                 if getattr(self,'_seek_hold',None) is not None and finite(preview):pos=preview
-            if vol_pct is not None:vol_pct=self._preview_value('volume',vol_pct,snap.timestamp)
+            if vol_pct is not None:
+                vol_pct, vol_obs = self._confirmed_volume_override(self._seek_drag_scope(), vol_pct, snap.timestamp, time.monotonic())
+                vol_pct = self._preview_value('volume', vol_pct, None if self._has_pending_browser_volume() else vol_obs)
         else:
             self._seek_hold=self._vol_hold=None
 
@@ -1189,7 +1207,8 @@ class HudStateView:
                 if not finite(vol):write_if_changed(lbl, 'text', 'setText', '—')
             if finite(vol):
                 v = max(0,min(100,round(vol)))
-                v=self._preview_value('volume',v,self._mpv_poller.updated_at)
+                v, vol_obs = self._confirmed_volume_override(self._seek_drag_scope(), v, self._mpv_poller.updated_at, now)
+                v = self._preview_value('volume', v, None if self._has_pending_volume() else vol_obs)
                 slider_update(self.vol_slider,100,v)
                 if hasattr(self, 'vol_lbl'):
                     write_if_changed(self.vol_lbl, 'text', 'setText', f"{v}%")
@@ -1228,7 +1247,8 @@ class HudStateView:
                 if v is None:
                     write_if_changed(self.vol_lbl, 'text', 'setText', '—');write_if_changed(self.card_vol_lbl, 'text', 'setText', '—')
                 if v is not None:
-                    v=self._preview_value('volume',v,observed_at)
+                    v, vol_obs = self._confirmed_volume_override(self._seek_drag_scope(), v, observed_at, now)
+                    v = self._preview_value('volume', v, None if self._has_pending_volume() else vol_obs)
                     slider_update(self.vol_slider,100,v)
                     if hasattr(self, 'vol_lbl'):
                         write_if_changed(self.vol_lbl, 'text', 'setText', f"{v}%")

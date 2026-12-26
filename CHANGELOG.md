@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.31.2] - 2026-12-26
+
+### Fixed
+- **Volume Slider Snap-Back / Jitter Across All Sources (`hud_state_view.py`, `nathud.pyw`, `hud_mixer_popover.py`):**
+  - Added `_confirmed_volume_override()` so stale background polls (MPV `_mpv_poller`, SMTC/Windows Mixer, Browser/Remote snapshots) started before a confirmed volume ACK can no longer snap the volume bar back to the old level.
+  - Suppressed premature `_vol_hold` clearing while local or browser volume commands are still in flight (`_has_pending_volume()` / `_has_pending_browser_volume()`).
+  - Settled final browser volume ACKs cleanly onto `_last_confirmed_vol` and widgets/badge (instead of flashing intermediate statuses).
+  - Added a `0.65 s` per-channel write hold inside `AudioMixerWidget` (`_effective_polled_volume`) so the 700 ms WASAPI poll never snaps sliders/faders back while scrolling the wheel.
+
 ## [2.31.1] - 2026-12-26
 
 ### Fixed & Polished
