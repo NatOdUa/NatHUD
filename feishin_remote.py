@@ -416,6 +416,51 @@ def feishin_remote_toggle_favorite(port, expected_song_id, desired_favorite, met
         return None
 
 
+def feishin_remote_navigation(valid, same_target, port, action, metadata, media_title, *,
+                              username='', password='', session_factory=FeishinRemoteSession):
+    """Send next/prev via localhost Feishin Remote WebSocket API with track guard.
+
+    Pre-write failures return 'unavailable_before_write' so local_navigation can
+    safely fall back to SMTC or MPV playlist IPC. Post-send failures return
+    'unconfirmed' so no duplicate skip is ever emitted.
+    """
+    import socket
+    if action not in ('next', 'prev') or not valid() or not same_target():
+        return 'rejected', None
+    port_num = int(port or 4333)
+    if isinstance(port, bool) or not 1 <= port_num <= 65535:
+        return 'rejected', None
+    try:
+        with socket.create_connection(('127.0.0.1', port_num), timeout=0.05):
+            pass
+    except OSError:
+        return 'unavailable_before_write', None
+
+    async def _invoke():
+        session = session_factory(port_num, username, password)
+        try:
+            try:
+                state = await session.connect()
+            except Exception:
+                return 'unavailable_before_write', None
+            if not valid():
+                return 'rejected', None
+            if not same_target() or not isinstance(state, dict) or not native_song_matches(state, metadata, media_title):
+                return 'unavailable_before_write', None
+            try:
+                sent = await session.send(action)
+            except Exception:
+                return 'unconfirmed', None
+            return ('sent', None) if sent == 'sent' else ('unconfirmed', None)
+        finally:
+            await session.close()
+
+    try:
+        return asyncio.run(_invoke())
+    except Exception:
+        return 'unavailable_before_write', None
+
+
 def probe_feishin_remote_sync(port, username='', password='', *, session_factory=FeishinRemoteSession):
     """Probe localhost Feishin Remote WebSocket server.
 

@@ -422,6 +422,37 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         self.assertEqual(AudioMixerWidget._effective_polled_volume(fake, '_master', 42), 42)
         self.assertNotIn('_master', fake._vol_write_hold)
 
+    def test_seek_click_on_hovered_slider_suppresses_center_toast_and_delta_anchors_on_slider(self):
+        scope = ('mpv', r'\\.\pipe\mpvserver-1', 'song.flac', ('p', 1))
+        view = _FakeView(scope, vol=50, mpv_vol=50)
+        view._local_transport = NS(has_pending=lambda *kinds: False)
+        view.stack = NS(currentIndex=lambda: 3)
+        view.cfg = {'feedback_ms': 2500}
+        view.ui = lambda s: s
+        view._show_temp_cube_status = Mock()
+        sl = NS(
+            underMouse=lambda: True,
+            isSliderDown=lambda: False,
+            _hover_tip_active=True,
+            width=lambda: 200,
+            maximum=lambda: 180,
+            minimum=lambda: 0,
+            show_value_tooltip=Mock(return_value=True),
+        )
+        view.strip_seek_slider = sl
+        # Click/drag on hovered slider: suppress center toast AND do not overwrite hover tooltip
+        self.assertFalse(view._handle_seek_feedback('seek', 42.0, has_more=False))
+        view._show_temp_cube_status.assert_not_called()
+        sl.show_value_tooltip.assert_not_called()
+        # seek_delta (Shift+Wheel / hotkey): anchor tooltip on the seek bar, never center toast
+        self.assertTrue(view._handle_seek_feedback('seek_delta', 47.0, has_more=False))
+        view._show_temp_cube_status.assert_not_called()
+        sl.show_value_tooltip.assert_called_once()
+        # Intermediate result in same batch: suppressed
+        sl.show_value_tooltip.reset_mock()
+        self.assertFalse(view._handle_seek_feedback('seek_delta', 52.0, has_more=True))
+        sl.show_value_tooltip.assert_not_called()
+
 
 class TestTooltipStylesheetScoping(unittest.TestCase):
     def test_build_tooltip_stylesheet_uses_theme_text_color(self):

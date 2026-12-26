@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.31.3] - 2026-12-26
+
+### Fixed
+- **Feishin Previous / Next via Remote WebSocket API (`feishin_remote.py`, `feishin_navigation.py`, `nathud.pyw`):** When Feishin uses the MPV backend with a 2-entry `[current, next]` queue, SMTC `prev` hits `mpv.exe` at `playlist-pos=0` and does nothing. `local_navigation()` now tries localhost Feishin Remote (`127.0.0.1:4333`, with track match guard & Windows Credential Manager auth) first, sending `previous` / `next` directly to Feishin's queue, and falls back safely to SMTC/MPV only on pre-write unavailability. Also tightened `prev` restart detection (`initial_pos > 2.0` → `< min(1.5, initial_pos - 1.0)`).
+- **Seek Tooltip Jump & Rapid-Click Jitter (`hud_widgets.py`, `hud_state_view.py`, `nathud.pyw`):** Clicking/dragging the seek bar no longer rips the global `QToolTip` from the cursor to the window center with a delayed `"Перемотка: ..."` toast. Intermediate queued seek ACKs are suppressed, keyboard/`Shift+Wheel` seek tooltips anchor cleanly at the target position on the seek bar, taskbar-docked tooltips clamp to full screen geometry so they stay above the bar, and `_clear_temp_cube_status` preserves active slider hover tooltips.
+
 ## [2.31.2] - 2026-12-26
 
 ### Fixed

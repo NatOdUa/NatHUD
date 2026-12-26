@@ -173,6 +173,64 @@ class Navigation(unittest.TestCase):
         self.m.path='wrong';smtc=Mock()
         self.assertEqual(self.call(smtc)[0],'rejected');smtc.assert_not_called()
 
+    def test_local_navigation_prefers_feishin_remote_for_prev_and_falls_back_when_unavailable(self):
+        smtc=Mock(return_value=('sent',None))
+        # Remote switches track for 'prev' -> acknowledged without touching SMTC
+        def remote_prev_switch(action, valid, prewrite, meta, mtitle):
+            self.assertEqual(action, 'prev')
+            self.assertTrue(prewrite())
+            self.m.path='prev_track'
+            return 'sent', None
+        self.assertEqual(local_navigation(lambda:self.valid, self.m, ('p','a'), 'prev', smtc, settle=.07, remote=remote_prev_switch), ('acknowledged', {'path':'prev_track'}))
+        smtc.assert_not_called()
+        # Remote restarts current track -> restarted without touching SMTC
+        self.m.path='a'
+        pos_state=[25.0]
+        orig_get=self.m.get
+        def get_with_pos(key, pipe_path=None):
+            if key=='time-pos':return pos_state[0]
+            return orig_get(key, pipe_path)
+        self.m.get=get_with_pos
+        def remote_prev_restart(action, valid, prewrite, meta, mtitle):
+            pos_state[0]=0.2
+            return 'sent', None
+        self.assertEqual(local_navigation(lambda:self.valid, self.m, ('p','a'), 'prev', smtc, settle=.07, remote=remote_prev_restart), ('restarted', {'path':'a'}))
+        smtc.assert_not_called()
+        # Remote unavailable_before_write -> falls back cleanly to SMTC
+        def smtc_ok(*a):
+            self.m.path='prev_smtc'
+            return 'sent', None
+        smtc.side_effect=smtc_ok
+        self.assertEqual(local_navigation(lambda:self.valid, self.m, ('p','a'), 'prev', smtc, settle=.07, remote=lambda *a:('unavailable_before_write', None)), ('acknowledged', {'path':'prev_smtc'}))
+        smtc.assert_called_once()
+
+    def test_feishin_remote_navigation_sends_previous_event_and_guards_song(self):
+        from feishin_remote import feishin_remote_navigation
+        sent_actions=[]
+        class FakeSession:
+            def __init__(self, port, user, pw): pass
+            async def connect(self):
+                return {'song': {'name': 'Keys to the City', 'artistName': 'Artist'}}
+            async def send(self, action):
+                sent_actions.append(action)
+                return 'sent'
+            async def close(self): pass
+        from unittest.mock import patch as _patch
+        with _patch('socket.create_connection'):
+            res=feishin_remote_navigation(lambda:True, lambda:True, 4333, 'prev', {'title':'Keys to the City','artist':'Artist'}, 'Keys to the City', session_factory=FakeSession)
+            self.assertEqual(res, ('sent', None))
+            self.assertEqual(sent_actions, ['prev'])
+            # Track mismatch returns unavailable_before_write without sending
+            sent_actions.clear()
+            res2=feishin_remote_navigation(lambda:True, lambda:True, 4333, 'prev', {'title':'Other','artist':'Artist'}, 'Other', session_factory=FakeSession)
+            self.assertEqual(res2, ('unavailable_before_write', None))
+            self.assertEqual(sent_actions, [])
+            # Connect error returns unavailable_before_write
+            class FailSession(FakeSession):
+                async def connect(self): raise OSError('auth failed')
+            res3=feishin_remote_navigation(lambda:True, lambda:True, 4333, 'prev', {'title':'Keys to the City'}, 'Keys to the City', session_factory=FailSession)
+            self.assertEqual(res3, ('unavailable_before_write', None))
+
 class Arbitration(unittest.TestCase):
     def test_manual_feishin_never_falls_to_chrome(self):
         self.assertEqual(choose_source('feishin','smtc',False,False,True,True,False,None,1),'feishin')

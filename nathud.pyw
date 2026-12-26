@@ -1583,7 +1583,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 if hasattr(self,'_apply_acknowledged_volume_ui'): self._apply_acknowledged_volume_ui(r.target,actual,label,has_more=any(x.kind in ('volume','volume_delta') for x in results[i+1:]))
                 else: self._show_temp_cube_status(f'{label}: {actual}%')
             elif r.kind=='mute': self._show_temp_cube_status('🔇 Мут' if r.value else '🔈 Звук вкл')
-            elif r.kind in ('seek','seek_delta'): self._show_temp_cube_status(f'Перемотка: {fmt_time(r.value)}')
+            elif r.kind in ('seek','seek_delta'): (self._handle_seek_feedback(r.kind,r.value,has_more=any(x.kind in ('seek','seek_delta') for x in results[i+1:])) if hasattr(self,'_handle_seek_feedback') else self._show_temp_cube_status(f'Перемотка: {fmt_time(r.value)}'))
 
     def _toggle_mute(self):
         if self.cfg.get('user_plugins_enabled') and self.cfg.get('active_plugin_source'): __import__('hud_actions').dispatch_plugin_command(self, 'mute'); return
@@ -2608,7 +2608,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
     def _clear_temp_cube_status(self):
         self._temp_status=None
-        QToolTip.hideText()
+        if not any(getattr(getattr(self,n,None),'_hover_tip_active',False) for n in ('seek_slider','card_seek_slider','cube_seek_slider','strip_seek_slider')): QToolTip.hideText()
         self._sync_state()
 
     # State Persistence
@@ -2733,7 +2733,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             if not valid() or not lock.acquire(timeout=.25):return 'rejected',None
             try:
                 if not valid():return 'rejected',None
-                return local_navigation(valid,self.mpv.for_stamp(pinned[3]),pinned[1:3],direction,self.smtc.feishin_transport)
+                return local_navigation(valid,self.mpv.for_stamp(pinned[3]),pinned[1:3],direction,self.smtc.feishin_transport,remote=(lambda a,v,p,md,mt:__import__('feishin_remote').feishin_remote_navigation(v,p,int(self.cfg.get('feishin_remote_port',4333) or 4333),a,md,mt)) if getattr(self,'cfg',None) else None)
             finally:
                 lock.release()
         return self._local_nav_job.submit(epoch,target,action,execute)

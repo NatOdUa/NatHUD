@@ -125,18 +125,7 @@ class ClickSlider(QSlider):
         text = self._hover_formatter(self._value_from_x(x), self.minimum(), self.maximum())
         return str(text) if text else None
 
-    def _show_hover_tooltip(self, x: float, force: bool = False):
-        if self._hover_formatter is None:
-            return
-        if getattr(self.window(), '_live_resize', False):
-            return
-        text = self._hover_text_at(x)
-        if not text:
-            self._hide_hover_tooltip()
-            return
-        ix = int(round(max(0.0, min(float(max(1, self.width())), float(x)))))
-        if not force and self._hover_tip_active and self._last_hover_tip == (ix, text) and QToolTip.isVisible():
-            return
+    def _place_tooltip_at_x(self, ix: int, text: str, duration_ms: int = 4000, *, rect_w: int = 1):
         fm = QFontMetrics(QToolTip.font())
         tip_w = fm.horizontalAdvance(text) + 14
         tip_h = fm.height() + 12
@@ -153,9 +142,35 @@ class ClickSlider(QSlider):
             elif qy + 16 < ag.top():
                 qy = bottom_y - 12
             qx = max(ag.left(), min(ag.x() + ag.width() - tip_w, qx))
-        QToolTip.showText(QPoint(qx, qy), text, self, QRect(ix, 0, 1, max(1, self.height())), 4000)
+        QToolTip.showText(QPoint(qx, qy), text, self, QRect(ix, 0, max(1, rect_w), max(1, self.height())), max(1, int(duration_ms)))
         self._hover_tip_active = True
         self._last_hover_tip = (ix, text)
+
+    def show_value_tooltip(self, value, text=None, duration_ms=1500):
+        if not self.isEnabled() or self.width() <= 0 or self.maximum() <= self.minimum():
+            return False
+        clamped = max(float(self.minimum()), min(float(self.maximum()), float(value)))
+        ratio = (clamped - self.minimum()) / float(self.maximum() - self.minimum())
+        ix = int(round(max(0.0, min(float(self.width()), ratio * float(self.width())))))
+        label = str(text) if text else (str(self._hover_formatter(clamped, self.minimum(), self.maximum())) if self._hover_formatter else f'{int(round(clamped))}')
+        if not label:
+            return False
+        self._place_tooltip_at_x(ix, label, duration_ms=duration_ms)
+        return True
+
+    def _show_hover_tooltip(self, x: float, force: bool = False):
+        if self._hover_formatter is None:
+            return
+        if getattr(self.window(), '_live_resize', False):
+            return
+        text = self._hover_text_at(x)
+        if not text:
+            self._hide_hover_tooltip()
+            return
+        ix = int(round(max(0.0, min(float(max(1, self.width())), float(x)))))
+        if not force and self._hover_tip_active and self._last_hover_tip == (ix, text) and QToolTip.isVisible():
+            return
+        self._place_tooltip_at_x(ix, text, duration_ms=4000)
 
     def _hide_hover_tooltip(self):
         if self._hover_tip_active:

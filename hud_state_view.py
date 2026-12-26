@@ -11,6 +11,7 @@ from qt_compat.QtWidgets import QApplication, QWidget
 from hud_widgets import VolumeHudBadge
 from hud_theme import THEMES
 from hud_render import create_default_cover_pixmap
+from hud_geometry import status_ms
 from recovery_state import slider_update, write_if_changed
 from local_transport import finite
 from ui_locale import localize_property
@@ -282,6 +283,30 @@ class HudStateView:
         if not finite(dur) or dur <= 0 or maximum <= minimum:
             return None
         return fmt_time(max(0.0, min(dur, float(value))))
+
+    def _active_seek_slider(self):
+        idx = self.stack.currentIndex() if hasattr(self, 'stack') else 0
+        attr = {0: 'seek_slider', 1: 'cube_seek_slider', 2: 'card_seek_slider', 3: 'strip_seek_slider'}.get(idx)
+        return getattr(self, attr, None) if attr else None
+
+    def _handle_seek_feedback(self, kind, sec, has_more=False):
+        transport = getattr(self, '_local_transport', None)
+        if has_more or (transport is not None and hasattr(transport, 'has_pending') and transport.has_pending('seek', 'seek_delta')):
+            return False
+        msg = f'Перемотка: {fmt_time(sec)}'
+        idx = self.stack.currentIndex() if hasattr(self, 'stack') else 0
+        if idx == 1 and hasattr(self, 'cube_meta_lbl') and self.cube_meta_lbl.isVisible():
+            self._show_temp_cube_status(msg)
+            return True
+        sl = self._active_seek_slider()
+        if kind == 'seek' and sl is not None and (sl.underMouse() or sl.isSliderDown() or getattr(sl, '_hover_tip_active', False)):
+            return False
+        if sl is not None and sl.width() > 0 and sl.maximum() > sl.minimum() and hasattr(sl, 'show_value_tooltip'):
+            ui_fn = self.ui if hasattr(self, 'ui') else (lambda s: s)
+            sl.show_value_tooltip(sec, text=ui_fn(msg), duration_ms=status_ms(getattr(self, 'cfg', {})))
+            return True
+        self._show_temp_cube_status(msg)
+        return True
 
     def _sync_remote_state(self):
         """Renders remote device snapshot from RAM without any network sockets or MPV calls."""

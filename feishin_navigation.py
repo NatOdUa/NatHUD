@@ -192,8 +192,8 @@ async def native_smtc_navigation(manager, action, binding, signature, valid, pre
         return 'unconfirmed', None
 
 
-def local_navigation(valid, mpv, target, action, smtc, *, settle=1.8):
-    """Use the native queue first, then ONLY pre-write safe real IPC playlist fallback."""
+def local_navigation(valid, mpv, target, action, smtc, *, settle=1.8, remote=None):
+    """Use Feishin Remote first (when configured), then native SMTC, then real IPC playlist."""
     pipe, path = target
     stamp = mpv.pipe_server_stamp(pipe) if pipe and valid() else None
     def alive():
@@ -204,12 +204,19 @@ def local_navigation(valid, mpv, target, action, smtc, *, settle=1.8):
         return 'rejected', None
     initial_pos = mpv.get('time-pos', pipe_path=pipe) if action == 'prev' else None
     binding = mpv.feishin_smtc_binding(pipe)
-    signature = track_signature({p: mpv.get(p, pipe_path=pipe) for p in ('metadata','media-title','duration')})
+    meta = mpv.get('metadata', pipe_path=pipe)
+    mtitle = mpv.get('media-title', pipe_path=pipe)
+    dur = mpv.get('duration', pipe_path=pipe)
+    signature = track_signature({'metadata': meta, 'media-title': mtitle, 'duration': dur})
     if not same_track():
         return 'rejected', None
     def prewrite():
         return same_track() and mpv.feishin_smtc_binding(pipe) == binding and same_track()
-    status, _ = smtc(action, binding, signature, valid, prewrite) if binding and binding[2] else ('unavailable_before_write', None)
+    status = 'unavailable_before_write'
+    if remote is not None and binding and binding[2]:
+        status, _ = remote(action, valid, prewrite, meta if isinstance(meta, dict) else {}, mtitle or '')
+    if status == 'unavailable_before_write':
+        status, _ = smtc(action, binding, signature, valid, prewrite) if binding and binding[2] else ('unavailable_before_write', None)
     if status == 'unavailable_before_write':
         if not same_track():
             return 'rejected', None
@@ -218,9 +225,9 @@ def local_navigation(valid, mpv, target, action, smtc, *, settle=1.8):
         return probe_mpv_navigation(alive, mpv, target, action, settle=settle)
     if status != 'sent':
         return status, None
-    # A WinRT true ACK is not sufficient. Observe a new nonempty MPV path
+    # A remote/WinRT ACK is not sufficient. Observe a new nonempty MPV path
     # on the same actual pipe server. For 'prev', restarting the current track
-    # (time-pos dropping from >3s to <2s) also confirms immediately so double-prev works.
+    # (time-pos dropping from >2s to <min(1.5, initial_pos-1.0)) also confirms immediately.
     until = time.monotonic()+settle
     while alive() and time.monotonic()<until:
         current = mpv.get('path', pipe_path=pipe)
@@ -229,9 +236,9 @@ def local_navigation(valid, mpv, target, action, smtc, *, settle=1.8):
                     and mpv.get('path', pipe_path=pipe) == current and alive()):
                 return 'acknowledged', {'path':current}
             return 'unconfirmed', None
-        if action == 'prev' and finite(initial_pos) and initial_pos > 3.0:
+        if action == 'prev' and finite(initial_pos) and initial_pos > 2.0:
             cur_pos = mpv.get('time-pos', pipe_path=pipe)
-            if finite(cur_pos) and cur_pos < 2.0 and same_track():
+            if finite(cur_pos) and cur_pos < min(1.5, initial_pos - 1.0) and same_track():
                 return 'restarted', {'path':path}
         time.sleep(.035)
     return 'unconfirmed', None
