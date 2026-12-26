@@ -5,7 +5,7 @@ Repository: `https://github.com/NatOdUa/NatHUD` · Contact: `info@nat.od.ua`
 
 ---
 
-## 🇷🇺 Русская инструкция
+## RU — Русская инструкция
 
 ### 1. Feishin Desktop (синхронный ползунок громкости `:4333`)
 **Почему ползунок внутри Feishin может стоять на месте:**  

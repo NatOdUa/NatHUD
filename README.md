@@ -21,7 +21,7 @@
 [Supported Players](#supported-players) •
 [Controls & Gestures](#controls--gestures) •
 [Architecture](docs/ARCHITECTURE.md) •
-[🇷🇺 Русская версия](README.ru.md)
+[RU](README.ru.md)
 
 </div>
 

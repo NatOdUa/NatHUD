@@ -1,7 +1,7 @@
 """Canonical legacy UI translation catalog, separated from widgets."""
 
 LANGUAGES = [
-    ('ru', '🇷🇺 Русский'),
+    ('ru', 'RU Русский'),
     ('en', '🇺🇸 English'),
     ('uk', '🇺🇦 Українська'),
     ('de', '🇩🇪 Deutsch'),
