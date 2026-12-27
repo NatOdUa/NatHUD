@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.31.12] - 2026-12-27
+
+### Fixed
+- **SMTC & Chrome/YouTube Cover Art Race Conditions (`smtc_controller.py`):** Added a 6-second post-track-change settle window (`0.8s` recheck interval) so when Chrome/YouTube/Electron updates the track title before its thumbnail, NatHUD automatically replaces the stale image once the new cover arrives (stops immediately once a new digest lands). Replaced instant 30s thumbnail read lockouts with progressive backoff (`0.7s → 1.2s → 2.0s → 4.0s → 15s`).
+- **Keep Real Low-Res Covers (`hud_render.py`):** Changed `make_rounded_pixmap()` minimum dimension guard from `min(w, h) < size / 2` to `min(w, h) < 32` so valid Chrome `150×83` YouTube SMTC thumbnails render in Card (`180–240 px`) and HiDPI Wide layouts instead of falling back to `💿`.
+- **Progressive Artwork Fetch Backoff & Strip Sync (`nathud.pyw`):** `_sync_cover_art` now retries failed artwork loads with `1.0s → 2.5s → 6.0s → 20.0s` backoff instead of a 30s lockout, and immediately calls `_sync_strip_cover_pixmap()` on cover updates/resets.
+- **Feishin Local SMTC & Remote Cover Matching (`artwork_support.py`, `feishin_remote.py`):** Normalized multi-artist separators (`;`, `/`, `\`) in `matches_local_track()` and `native_song_matches()`, checked `artistName` in Feishin Remote, allowed `title + album` SMTC fallback when duration is omitted, and resolved relative `/rest/getCoverArt.view` URLs strictly same-origin against `stream_path`.
+
 ## [2.31.11] - 2026-12-27
 
 ### Fixed & Polished

@@ -26,12 +26,14 @@ def _valid_image_magic(data: bytes) -> bool:
 
 def fetch_feishin_remote_art(image_url, stream_path, session_factory=requests.Session):
     """Fetch Feishin Remote cover art strictly from the same origin as the live MPV stream."""
-    from urllib.parse import urlsplit
+    from urllib.parse import urljoin, urlsplit
     if not isinstance(image_url, str) or not isinstance(stream_path, str) or not image_url or not stream_path:
         return None
     try:
-        iu = urlsplit(image_url)
         su = urlsplit(stream_path)
+        if image_url.startswith('/') and not image_url.startswith('//') and su.scheme in ('http', 'https') and su.netloc:
+            image_url = urljoin(f'{su.scheme}://{su.netloc}/', image_url)
+        iu = urlsplit(image_url)
         if iu.scheme not in ('http', 'https') or iu.scheme != su.scheme:
             return None
         if not iu.hostname or not su.hostname or iu.hostname.casefold() != su.hostname.casefold():
@@ -125,6 +127,10 @@ def _norm(value):
     return ' '.join(str(value or '').split()).casefold()
 
 
+def _norm_artist(value):
+    return _norm(re.sub(r'\s*[;/\\]\s*', ', ', str(value or '')))
+
+
 def _duration(value):
     try:
         value = float(value)
@@ -140,12 +146,12 @@ def matches_local_track(state, title, artist, album, duration):
         return False
     if not _norm(title) or _norm(title) != _norm(state.get('title')):
         return False
-    a, b = _norm(artist), _norm(state.get('artist'))
+    a, b = _norm_artist(artist), _norm_artist(state.get('artist'))
     c, d = _norm(album), _norm(state.get('album'))
     x, y = _duration(duration), _duration(state.get('duration'))
     if (a and b and a != b) or (c and d and c != d) or (x and y and abs(x-y) > 3):
         return False
-    return bool((a and a == b) or (c and c == d and x and y and abs(x-y) <= 3))
+    return bool((a and a == b) or (c and c == d and (not (x and y) or abs(x-y) <= 3)))
 
 
 async def _session_metadata(session):

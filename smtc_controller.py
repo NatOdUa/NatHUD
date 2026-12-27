@@ -126,7 +126,11 @@ class SmtcController:
     async def _worker(self):
         retry_delay=.5
         last_artwork_identity = None
+        last_thumb_digest = None
+        prev_track_thumb_digest = None
         artwork_retry_at = 0.0
+        artwork_settle_until = 0.0
+        artwork_miss_count = 0
         while self._running:
             try:
                 if self.manager is None:
@@ -215,12 +219,24 @@ class SmtcController:
                         timeline_updated_utc = raw_lu if isinstance(raw_lu, datetime) and raw_lu.year >= 2000 else None
 
                         thumb_bytes = None
+                        new_digest = None
+                        now_m = time.monotonic()
                         identity = artwork_identity(app_id, title, artist, album)
                         changed = identity != last_artwork_identity
                         if changed:
+                            prev_track_thumb_digest = last_thumb_digest
                             artwork_retry_at = 0.0
-                        if (changed or not self.get_state().get('thumb_bytes')) and time.monotonic() >= artwork_retry_at and props and props.thumbnail:
-                            artwork_retry_at = time.monotonic() + 30
+                            artwork_settle_until = now_m + 6.0
+                            artwork_miss_count = 0
+                        cur_st = self.get_state()
+                        has_thumb = bool(cur_st.get('thumb_bytes'))
+                        cur_digest = cur_st.get('thumb_digest')
+                        need_settle_recheck = (
+                            artwork_settle_until > now_m
+                            and prev_track_thumb_digest is not None
+                            and cur_digest == prev_track_thumb_digest
+                        )
+                        if (changed or not has_thumb or need_settle_recheck) and now_m >= artwork_retry_at and props and props.thumbnail:
                             stream = reader = None
                             try:
                                 async with asyncio.timeout(2):
@@ -243,17 +259,35 @@ class SmtcController:
                                             resource.close()
                                     except Exception:
                                         pass
-                        if thumb_bytes:
-                            async with asyncio.timeout(2):
-                                latest_props = await chosen.try_get_media_properties_async()
-                            if not latest_props or artwork_identity(app_id, latest_props.title, latest_props.artist, latest_props.album_title) != identity:
-                                # Do not publish old art/metadata from a track that changed during I/O.
-                                last_artwork_identity = None
-                                artwork_retry_at = 0.0
-                                with self._lock:
-                                    if self.selected_app_id == target_id:
-                                        self.state.update(thumb_bytes=None, thumb_digest=None)
-                                continue
+                            if thumb_bytes:
+                                async with asyncio.timeout(2):
+                                    latest_props = await chosen.try_get_media_properties_async()
+                                if not latest_props or artwork_identity(app_id, latest_props.title, latest_props.artist, latest_props.album_title) != identity:
+                                    # Do not publish old art/metadata from a track that changed during I/O.
+                                    last_artwork_identity = None
+                                    last_thumb_digest = None
+                                    prev_track_thumb_digest = None
+                                    artwork_settle_until = 0.0
+                                    artwork_miss_count = 0
+                                    artwork_retry_at = 0.0
+                                    with self._lock:
+                                        if self.selected_app_id == target_id:
+                                            self.state.update(thumb_bytes=None, thumb_digest=None)
+                                    continue
+                                new_digest = hashlib.sha256(thumb_bytes).hexdigest()
+                                artwork_miss_count = 0
+                                last_thumb_digest = new_digest
+                                if prev_track_thumb_digest is not None and new_digest == prev_track_thumb_digest and now_m < artwork_settle_until:
+                                    # Chrome/Electron may temporarily keep the previous track's art while loading the new one.
+                                    artwork_retry_at = now_m + 0.8
+                                else:
+                                    artwork_settle_until = 0.0
+                                    prev_track_thumb_digest = None
+                                    artwork_retry_at = now_m + 30.0
+                            else:
+                                artwork_miss_count += 1
+                                backoff = (0.7, 1.2, 2.0, 4.0)[artwork_miss_count - 1] if artwork_miss_count <= 4 else 15.0
+                                artwork_retry_at = now_m + backoff
                         last_artwork_identity = identity
 
                         # WinRT properties and thumbnail hashing may be slow. Complete
@@ -269,8 +303,8 @@ class SmtcController:
                                      can_play=getattr(controls,'is_play_enabled',None),can_pause=getattr(controls,'is_pause_enabled',None),
                                      can_next=getattr(controls,'is_next_enabled',None),can_prev=getattr(controls,'is_previous_enabled',None),
                                      can_seek=getattr(controls,'is_playback_position_enabled',None),**playback_options(info))
-                        if changed or thumb_bytes:
-                            updates.update(thumb_bytes=thumb_bytes,thumb_digest=hashlib.sha256(thumb_bytes).hexdigest() if thumb_bytes else None)
+                        if changed or (thumb_bytes and new_digest != cur_digest):
+                            updates.update(thumb_bytes=thumb_bytes,thumb_digest=new_digest)
                         with self._lock:
                             if not self._running or self.selected_app_id != target_id:
                                 continue
@@ -281,6 +315,10 @@ class SmtcController:
                     except Exception as exc:
                         safe_failure('SMTC selected session',exc)
                         last_artwork_identity=None
+                        last_thumb_digest=None
+                        prev_track_thumb_digest=None
+                        artwork_settle_until=0.0
+                        artwork_miss_count=0
                         self.invalidate_local()
                         with self._lock:
                             if self.selected_app_id==target_id:
@@ -290,6 +328,10 @@ class SmtcController:
                                                   position=0.,duration=0.,timeline_start=0.,timeline_updated_utc=None,thumb_bytes=None,thumb_digest=None)
                 else:
                     last_artwork_identity = None
+                    last_thumb_digest = None
+                    prev_track_thumb_digest = None
+                    artwork_settle_until = 0.0
+                    artwork_miss_count = 0
                     with self._lock:
                         if not self._running or self.selected_app_id != target_id:
                             continue
@@ -300,6 +342,10 @@ class SmtcController:
                 retry_delay=.5
             except Exception as exc:
                 last_artwork_identity = None
+                last_thumb_digest = None
+                prev_track_thumb_digest = None
+                artwork_settle_until = 0.0
+                artwork_miss_count = 0
                 safe_failure('SMTC poll / reconnect',exc)
                 self.invalidate_local()
                 with self._lock:

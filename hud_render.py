@@ -64,7 +64,7 @@ def make_rounded_pixmap(pixmap: QPixmap, size: int = 44, radius: int = 6, dpr=No
         dpr = QApplication.primaryScreen().devicePixelRatio() if QApplication.primaryScreen() else 1.0
     dpr=max(1.,min(4.,float(dpr)))
     size=max(1,round(size*dpr)); radius=radius*dpr
-    if min(pixmap.width(),pixmap.height()) < size/2:
+    if min(pixmap.width(),pixmap.height()) < 32:
         result=create_default_cover_pixmap(size,round(radius)); result.setDevicePixelRatio(dpr); return result
     scaled = pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
     crop_x = max(0, (scaled.width() - size) // 2)

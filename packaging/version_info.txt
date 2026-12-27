@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 31, 11, 0),
-    prodvers=(2, 31, 11, 0),
+    filevers=(2, 31, 12, 0),
+    prodvers=(2, 31, 12, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +17,12 @@ VSVersionInfo(
         '040904B0',
         [StringStruct('CompanyName', 'NAT (nertyog)'),
         StringStruct('FileDescription', 'NatHUD — Zero Alt-Tab Floating Music HUD'),
-        StringStruct('FileVersion', '2.31.11.0'),
+        StringStruct('FileVersion', '2.31.12.0'),
         StringStruct('InternalName', 'NatHUD'),
         StringStruct('LegalCopyright', 'Copyright (c) 2026 NAT (nertyog)'),
         StringStruct('OriginalFilename', 'NatHUD.exe'),
         StringStruct('ProductName', 'NatHUD'),
-        StringStruct('ProductVersion', '2.31.11')])
+        StringStruct('ProductVersion', '2.31.12')])
       ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]

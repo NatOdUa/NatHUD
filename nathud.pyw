@@ -1424,7 +1424,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                     while len(self._cover_cache) > 24:
                         self._cover_cache.popitem(last=False)
                     return
-            self._cover_retry[key] = now + 30
+            prev = self._cover_retry.get(key)
+            att = (prev[1] if isinstance(prev, tuple) else 0) + 1
+            delay = (1.0, 2.5, 6.0)[att - 1] if att <= 3 else 20.0
+            self._cover_retry[key] = (now + delay, att)
             self._cover_retry.move_to_end(key)
             while len(self._cover_retry) > 128:
                 self._cover_retry.popitem(last=False)
@@ -1435,7 +1438,9 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
         selected = None
         for key, data, fetch, args in candidates:
-            if key not in self._cover_cache and now >= self._cover_retry.get(key, 0):
+            re_ = self._cover_retry.get(key)
+            retry_at = re_[0] if isinstance(re_, tuple) else float(re_ or 0)
+            if key not in self._cover_cache and now >= retry_at:
                 if data:
                     remember(key, data)
                 elif fetch is not None:
@@ -1453,6 +1458,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self.cover_lbl.setPixmap(create_default_cover_pixmap(max(1, self.cover_lbl.width()), 6, self.devicePixelRatioF()))
                 self.card_cover_lbl.setPixmap(create_default_cover_pixmap(max(1, self.card_cover_lbl.width()), 10, self.devicePixelRatioF()))
                 self._update_ambient_glow(None)
+                if hasattr(self, '_sync_strip_cover_pixmap'): self._sync_strip_cover_pixmap()
             return
 
         self._cover_cache.move_to_end(selected)
@@ -1468,6 +1474,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             self.cover_lbl.setPixmap(make_rounded_pixmap(full_pix, wide_size, 6, geometry[2]))
             self.card_cover_lbl.setPixmap(make_rounded_pixmap(full_pix, card_size, 10, geometry[2]))
             self._update_ambient_glow(color)
+            if hasattr(self, '_sync_strip_cover_pixmap'): self._sync_strip_cover_pixmap()
 
     def _sync_strip_artwork(self, source_icon):
         # Reuse the existing source-icon cell; never change the strip's geometry.

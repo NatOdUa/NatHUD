@@ -183,13 +183,15 @@ class FeishinRemoteSession:
 def native_song_matches(state, metadata, media_title):
     # Prevent an unrelated standalone MPV track from controlling Feishin when
     # both players provide a title. Do not guess by substring or URL.
+    import re
     song=state.get('song') if isinstance(state,dict) else None
     remote=(song.get('name') or song.get('title')) if isinstance(song,dict) else None
     local=(metadata.get('title') or metadata.get('Title')) if isinstance(metadata,dict) else None
     local=local or media_title
     artist=metadata.get('artist') or metadata.get('Artist') if isinstance(metadata,dict) else None
-    remote_artist=song.get('artist') if isinstance(song,dict) else None
-    if isinstance(artist,str) and artist.strip() and isinstance(remote_artist,str) and remote_artist.strip() and artist.strip().casefold()!=remote_artist.strip().casefold():
+    remote_artist=(song.get('artist') or song.get('artistName')) if isinstance(song,dict) else None
+    def _na(v): return ' '.join(re.sub(r'\s*[;/\\]\s*', ', ', str(v or '')).split()).casefold()
+    if isinstance(artist,str) and artist.strip() and isinstance(remote_artist,str) and remote_artist.strip() and _na(artist)!=_na(remote_artist):
         return False
     return bool(isinstance(remote,str) and remote.strip() and isinstance(local,str) and
                 local.strip() and remote.strip().casefold()==local.strip().casefold())

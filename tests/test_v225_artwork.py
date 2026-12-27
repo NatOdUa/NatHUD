@@ -218,6 +218,208 @@ class RenderArtwork(unittest.TestCase):
             self.apply(('bad'+str(index), b'bad', None, ()))
         self.assertEqual(len(self.hud._cover_retry),128)
 
+    def test_progressive_cover_retry_backoff(self):
+        fake_now = [100.0]
+        root = Path(__file__).resolve().parents[1]
+        module = ast.parse((root/'nathud.pyw').read_text(encoding='utf-8'))
+        method = next(n for n in ast.walk(module) if isinstance(n, ast.FunctionDef) and n.name=='_sync_cover_art')
+        decoder = Mock(side_effect=lambda data:SimpleNamespace(isNull=lambda:data==b'bad', toImage=lambda:data))
+        env = dict(time=SimpleNamespace(monotonic=lambda: fake_now[0]), decode_bounded_cover=decoder,
+                   extract_dominant_color=lambda data:data, make_rounded_pixmap=lambda pix,size,radius,dpr:pix.toImage(),
+                   create_default_cover_pixmap=lambda *args:'default')
+        exec(compile(ast.Module(body=[method], type_ignores=[]), '<actual HUD>', 'exec'), env)
+        sync = env['_sync_cover_art']
+        hud = SimpleNamespace(_cover_cache=OrderedDict(), _cover_retry=OrderedDict(),
+            _cover_job=Mock(), _current_cover_key=None, _current_full_pixmap=None,
+            cover_lbl=Mock(), card_cover_lbl=Mock(), devicePixelRatioF=lambda:1.0, _update_ambient_glow=Mock())
+        hud.cover_lbl.width.return_value = 44
+        hud.card_cover_lbl.width.return_value = 160
+        hud._cover_job.take.return_value = None
+
+        # Escalates 1.0 -> 2.5 -> 6.0 -> 20.0s instead of locking out for 30s on first miss
+        for expected_delay, attempt in ((1.0, 1), (2.5, 2), (6.0, 3), (20.0, 4)):
+            sync(hud, [('k', b'bad', None, ())])
+            retry_at, cnt = hud._cover_retry['k']
+            self.assertEqual(cnt, attempt)
+            self.assertAlmostEqual(retry_at - fake_now[0], expected_delay, places=2)
+            # Immediate retry stays throttled
+            decoder.reset_mock()
+            sync(hud, [('k', b'bad', None, ())])
+            decoder.assert_not_called()
+            # Advancing past delay allows retry
+            fake_now[0] += expected_delay + 0.01
+
+
+class ArtworkOverhaulV23112(unittest.TestCase):
+    def test_make_rounded_pixmap_keeps_chrome_150x83_cover_and_rejects_tiny(self):
+        from qt_compat.QtGui import QColor, QPixmap
+        from qt_compat.QtWidgets import QApplication
+        import hud_render
+
+        QApplication.instance() or QApplication([])
+        src = QPixmap(150, 83)
+        src.fill(QColor(220, 40, 60))
+        for sz, dpr in ((180, 1.0), (180, 1.5), (68, 1.0)):
+            out = hud_render.make_rounded_pixmap(src, sz, 6, dpr)
+            self.assertFalse(out.isNull())
+            img = out.toImage()
+            c = img.pixelColor(img.width() // 2, img.height() // 2)
+            self.assertGreater(c.red(), 180, f'Expected real red artwork at {sz}@{dpr}, got {c.name()}')
+            self.assertLess(c.blue(), 100)
+
+        tiny = QPixmap(16, 16)
+        tiny.fill(QColor(220, 40, 60))
+        fallback = hud_render.make_rounded_pixmap(tiny, 68, 6, 1.0)
+        fc = fallback.toImage().pixelColor(4, fallback.toImage().height() // 2)
+        self.assertLess(fc.red() - fc.blue(), 40)
+
+    def test_local_track_matching_normalizes_artists_and_optional_smtc_duration(self):
+        from feishin_remote import native_song_matches
+        self.assertTrue(matches_local_track(
+            dict(LOCAL, artist='Artist A, Artist B', duration=0),
+            'Song', 'Artist A; Artist B', 'Album', 180,
+        ))
+        self.assertTrue(matches_local_track(
+            dict(LOCAL, artist='', album='Album', duration=0),
+            'Song', '', 'Album', 180,
+        ))
+        self.assertFalse(matches_local_track(
+            dict(LOCAL, artist='', album='Other', duration=0),
+            'Song', '', 'Album', 180,
+        ))
+        self.assertFalse(matches_local_track(
+            dict(LOCAL, artist='Artist A, Artist B', duration=190),
+            'Song', 'Artist A; Artist B', 'Album', 180,
+        ))
+        self.assertFalse(matches_local_track(
+            dict(LOCAL, artist='', album='', duration=0),
+            'Song', '', '', 180,
+        ))
+        self.assertTrue(native_song_matches(
+            {'song': {'name': 'Song', 'artistName': 'Artist A, Artist B'}},
+            {'title': 'Song', 'artist': 'Artist A; Artist B'},
+            'Song',
+        ))
+        self.assertFalse(native_song_matches(
+            {'song': {'name': 'Song', 'artistName': 'Other Artist'}},
+            {'title': 'Song', 'artist': 'Artist A; Artist B'},
+            'Song',
+        ))
+
+    def test_fetch_feishin_remote_art_relative_same_origin_and_guard(self):
+        from artwork_support import fetch_feishin_remote_art
+        png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 16
+        resp = Mock(status_code=200, headers={'Content-Type': 'image/png', 'Content-Length': str(len(png))})
+        resp.iter_content.return_value = iter((png,))
+        http = Mock()
+        http.get.return_value.__enter__ = Mock(return_value=resp)
+        http.get.return_value.__exit__ = Mock(return_value=False)
+        factory = Mock()
+        factory.return_value.__enter__ = Mock(return_value=http)
+        factory.return_value.__exit__ = Mock(return_value=False)
+
+        got = fetch_feishin_remote_art(
+            '/rest/getCoverArt.view?id=42',
+            'https://music.example.com:8443/rest/stream.view?id=42',
+            session_factory=factory,
+        )
+        self.assertEqual(got, png)
+        self.assertEqual(http.get.call_args[0][0], 'https://music.example.com:8443/rest/getCoverArt.view?id=42')
+
+        http.get.reset_mock()
+        self.assertIsNone(fetch_feishin_remote_art(
+            '//evil.example.com/rest/getCoverArt.view?id=42',
+            'https://music.example.com:8443/rest/stream.view?id=42',
+            session_factory=factory,
+        ))
+        http.get.assert_not_called()
+
+    def test_smtc_controller_settle_rechecks_delayed_chrome_thumbnail(self):
+        import hashlib
+        import smtc_controller
+        from unittest.mock import patch
+
+        old_img = b'\x89PNG\r\n\x1a\nOLD_ART'
+        new_img = b'\x89PNG\r\n\x1a\nNEW_ART'
+        script = [
+            ('Track A', old_img),
+            ('Track B', old_img),  # Chrome updated title before thumbnail
+            ('Track B', new_img),  # Chrome finished updating thumbnail
+            ('Track B', new_img),  # Stable afterwards
+        ]
+        state_holder = {'idx': 0, 'reads': []}
+
+        class _FakeStream:
+            def __init__(self, payload):
+                self._payload = payload
+                self.size = len(payload)
+            def close(self): pass
+
+        class _FakeReader:
+            def __init__(self, stream): self._s = stream
+            async def load_async(self, size): return size
+            def read_bytes(self, buf): buf[:] = self._s._payload
+            def close(self): pass
+
+        class _FakeThumb:
+            def __init__(self, payload): self._p = payload
+            async def open_read_async(self):
+                state_holder['reads'].append(self._p)
+                return _FakeStream(self._p)
+
+        class _FakeSession:
+            source_app_user_model_id = 'Chrome'
+            def get_playback_info(self):
+                return SimpleNamespace(playback_status=1, controls=None, auto_repeat_mode=None, playback_rate=1.0)
+            def get_timeline_properties(self):
+                return SimpleNamespace(position=SimpleNamespace(total_seconds=lambda: 1.0),
+                                       end_time=SimpleNamespace(total_seconds=lambda: 120.0),
+                                       start_time=SimpleNamespace(total_seconds=lambda: 0.0),
+                                       last_updated_time=None)
+            async def try_get_media_properties_async(self):
+                t, img = script[min(state_holder['idx'], len(script) - 1)]
+                return SimpleNamespace(title=t, artist='Artist', album_title='', thumbnail=_FakeThumb(img))
+
+        ctrl = smtc_controller.SmtcController()
+        ctrl._running = True
+        sess = _FakeSession()
+        fake_mgr = SimpleNamespace(get_sessions=lambda: [sess], get_current_session=lambda: sess)
+        async def _fake_request():
+            return fake_mgr
+
+        fake_wmc = SimpleNamespace(
+            GlobalSystemMediaTransportControlsSessionManager=SimpleNamespace(
+                request_async=_fake_request
+            ),
+            GlobalSystemMediaTransportControlsSessionPlaybackStatus=SimpleNamespace(PLAYING=1, PAUSED=2),
+        )
+        fake_streams = SimpleNamespace(DataReader=_FakeReader)
+        fake_now = [100.0]
+        seen_digests = []
+
+        async def _fake_sleep(_dt):
+            seen_digests.append((script[min(state_holder['idx'], len(script) - 1)][0], ctrl.get_state().get('thumb_digest')))
+            state_holder['idx'] += 1
+            fake_now[0] += 1.0
+            if state_holder['idx'] >= len(script):
+                ctrl._running = False
+
+        with patch.object(smtc_controller, 'HAS_WINSDK', True), \
+             patch.object(smtc_controller, 'wmc', fake_wmc), \
+             patch.object(smtc_controller, 'streams', fake_streams), \
+             patch.object(smtc_controller.asyncio, 'sleep', _fake_sleep), \
+             patch.object(smtc_controller.time, 'monotonic', lambda: fake_now[0]):
+            asyncio.run(ctrl._worker())
+
+        old_dig = hashlib.sha256(old_img).hexdigest()
+        new_dig = hashlib.sha256(new_img).hexdigest()
+        self.assertEqual(seen_digests[0][1], old_dig)
+        self.assertEqual(seen_digests[1][1], old_dig)
+        self.assertEqual(seen_digests[2][1], new_dig)
+        self.assertEqual(seen_digests[3][1], new_dig)
+        # Exactly 3 reads: Track A (old), Track B first poll (old -> recheck armed), Track B settle poll (new -> stop)
+        self.assertEqual(len(state_holder['reads']), 3)
+
 
 if __name__ == '__main__':
     unittest.main()
