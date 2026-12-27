@@ -52,6 +52,24 @@ def playback_options(info):
                 repeat_mode=repeat,playback_rate=float(rate) if finite(rate) and rate>0 else None)
 
 
+def is_smtc_app_ignored(app_id: str, app_name: str, ignored) -> bool:
+    """Return True if an SMTC session matches any entry in the user ignore list."""
+    if not ignored:
+        return False
+    aid = str(app_id or '').strip().casefold()
+    aname = str(app_name or '').strip().casefold()
+    stem = aid.split('!')[0].rsplit('.', 1)[0] if aid else ''
+    for raw in ignored:
+        tok = str(raw or '').strip().casefold()
+        if not tok:
+            continue
+        if tok == aname or tok == aid or tok == stem:
+            return True
+        if len(tok) >= 3 and (tok in aid or tok in aname):
+            return True
+    return False
+
+
 class SmtcController:
     """Universal Windows System Media Transport Controls (SMTC) bridge.
     Controls Deezer, Spotify, Chrome/Edge, YouTube Music, Apple Music, etc.
@@ -78,12 +96,17 @@ class SmtcController:
         self.available_sessions = []
         self.selected_app_id = None
         self.current_session = None
+        self._ignored_apps = set()
         self._lock = threading.Lock()
         self._running = False
         self._command_feedback = []
         self._last_state_at = None
         self._sessions_at = None
         self._local_commands = LocalSmtcQueue(self._resolve_local_intent, self._local_feedback)
+
+    def set_ignored_apps(self, apps):
+        with self._lock:
+            self._ignored_apps = {str(x).strip().casefold() for x in (apps or ()) if str(x or '').strip()}
 
     def start(self):
         if not HAS_WINSDK or (self.thread and self.thread.is_alive()):
@@ -170,6 +193,10 @@ class SmtcController:
                 metadata={id(item['session']):props for _,item,props in observations if item is not None}
                 # A failed duplicate can make even a healthy same-ID session ambiguous.
                 parsed_list=[item for item in parsed_list if item['app_id'] not in failed_ids]
+                with self._lock:
+                    ignored_snapshot = tuple(self._ignored_apps)
+                if ignored_snapshot:
+                    parsed_list = [item for item in parsed_list if not is_smtc_app_ignored(item['app_id'], item['app_name'], ignored_snapshot)]
                 # Determine chosen session
                 chosen = None
                 with self._lock:

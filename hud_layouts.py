@@ -193,7 +193,8 @@ class HudLayouts:
         self.card_cover_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.card_cover_lbl.setPixmap(create_default_cover_pixmap(180,10))
         self.card_cover_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.card_cover_lbl.mousePressEvent = lambda e: self._toggle_show_cover() if e.button() == Qt.MouseButton.LeftButton else None
+        self._set_ui_tooltip(self.card_cover_lbl, "Обложка альбома (клик: открыть плеер)")
+        self.card_cover_lbl.mousePressEvent = lambda e: __import__('hud_actions').handle_cover_click(self) if e.button() == Qt.MouseButton.LeftButton else None
 
         cover_container = QHBoxLayout()
         cover_container.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -375,7 +376,9 @@ class HudLayouts:
         self._set_ui_tooltip(self.strip_cover_lbl, "Источник — ПКМ: выбрать плеер; короткий клик колесиком: следующий источник")
         self.strip_cover_lbl.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.strip_cover_lbl.customContextMenuRequested.connect(lambda p: self._show_sessions_menu(self.strip_cover_lbl.mapToGlobal(p)))
-        self.strip_cover_lbl.mousePressEvent = self.mousePressEvent
+        self.strip_cover_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._set_ui_tooltip(self.strip_cover_lbl, "Обложка альбома (клик: открыть плеер)")
+        self.strip_cover_lbl.mousePressEvent = lambda e: __import__('hud_actions').handle_cover_click(self) if e.button() == Qt.MouseButton.LeftButton else self.mousePressEvent(e)
         self.strip_cover_lbl.mouseMoveEvent = self.mouseMoveEvent
         self.strip_cover_lbl.mouseReleaseEvent = self.mouseReleaseEvent
         self.strip_cover_lbl.mouseDoubleClickEvent = self.mouseDoubleClickEvent
@@ -977,8 +980,8 @@ class HudLayouts:
         self.cover_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cover_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cover_lbl.setPixmap(self._default_cover_pixmap)
-        self._set_ui_tooltip(self.cover_lbl,"Обложка альбома (клик: скрыть/показать)")
-        self.cover_lbl.mousePressEvent = lambda e: self._toggle_show_cover() if e.button() == Qt.MouseButton.LeftButton else None
+        self._set_ui_tooltip(self.cover_lbl,"Обложка альбома (клик: открыть плеер)")
+        self.cover_lbl.mousePressEvent = lambda e: __import__('hud_actions').handle_cover_click(self) if e.button() == Qt.MouseButton.LeftButton else None
         if not self.cfg.get('show_cover_art', True):
             self.cover_lbl.hide()
         content_row.addWidget(self.cover_lbl)

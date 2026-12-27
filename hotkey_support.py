@@ -15,7 +15,7 @@ DEFAULT_BINDINGS = {'play_pause':'Ctrl+Shift+Space','next':'Ctrl+Shift+Right',
                     'vol_down':'Ctrl+Shift+Down','mute':'Ctrl+Shift+M',
                     'cycle_src':'Ctrl+Shift+X','cycle_src_alt':'Ctrl+Shift+Grave',
                     'cycle_src_prev':'','seek_back':'','seek_forward':'','toggle_hud':'',
-                    'toggle_mixer':'','cycle_audio_device':''}
+                    'toggle_mixer':'','cycle_audio_device':'','toggle_mic_mute':''}
 ACTIONS = {k:k for k in DEFAULT_BINDINGS}; ACTIONS['cycle_src_alt']='cycle_src'
 LABELS = {'play_pause':'Пауза / воспроизведение','next':'Следующее медиа','prev':'Предыдущее медиа',
           'vol_up':'Громкость +','vol_down':'Громкость −','mute':'Отключить / включить звук',
@@ -23,7 +23,8 @@ LABELS = {'play_pause':'Пауза / воспроизведение','next':'С�
           'cycle_src_prev':'Предыдущий источник','seek_back':'Перемотка назад','seek_forward':'Перемотка вперёд',
           'toggle_hud':'Показать / скрыть HUD',
           'toggle_mixer':'Открыть / закрыть микшер громкости',
-          'cycle_audio_device':'Переключить аудиоустройство'}
+          'cycle_audio_device':'Переключить аудиоустройство',
+          'toggle_mic_mute':'Отключить / включить микрофон'}
 
 class BindingError(ValueError): pass
 

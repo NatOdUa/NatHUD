@@ -235,14 +235,21 @@ from qt_compat.QtWidgets import (
 )
 
 
-def make_mixer_tray_icon(muted: bool = False, level_pct: int = 65, accent: str = '#7aa2f7') -> QIcon:
+def make_mixer_tray_icon(muted: bool = False, level_pct: int = 65, accent: str = '#7aa2f7', light_taskbar: Optional[bool] = None) -> QIcon:
     """Render a crisp 32x32 vector speaker icon distinct from the main NatHUD tray icon."""
+    if light_taskbar is None:
+        try:
+            from win_backdrop import read_windows_theme
+            light_taskbar = bool(read_windows_theme().get('system_light', False))
+        except Exception:
+            light_taskbar = False
     pix = QPixmap(32, 32)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     try:
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        body_col = QColor('#f7768e' if (muted or level_pct <= 0) else '#e6ecf9')
+        normal_body = '#1e2330' if light_taskbar else '#e6ecf9'
+        body_col = QColor('#f7768e' if (muted or level_pct <= 0) else normal_body)
         acc_col = QColor(accent or '#7aa2f7')
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(body_col)
@@ -556,7 +563,14 @@ class VolumeOsdPopup(QWidget):
         self.device_lbl.setVisible(bool(dev))
         self._position_on_screen(near_tray=near_tray)
         if not self.isVisible():
-            self.show()
+            try:
+                from hud_dock import animate_opacity
+                anim_on = bool(self.controller.cfg.get('enable_animations', True))
+                self.setWindowOpacity(0.0 if anim_on else 1.0)
+                self.show()
+                animate_opacity(self, 1.0, enabled=anim_on, duration_ms=120)
+            except Exception:
+                self.show()
         self.raise_()
         self._restart_timer()
 
@@ -734,15 +748,113 @@ class MixerTrayController:
             self._menu = None
 
 
+class ExternalVolumeMonitor:
+    """Optional WASAPI IAudioEndpointVolumeCallback listener for Bluetooth / DAC hardware volume.
+
+    Runs only while Mode 4 (replace_volume_osd) + osd_external_volume are enabled.
+    Uses a grace period after NatHUD's own writes so internal slider drags never echo.
+    """
+
+    def __init__(self, on_external_change: Callable[[int, bool], None], grace_sec: float = 0.55):
+        self._on_external_change = on_external_change
+        self._grace_sec = float(grace_sec)
+        self._last_local_write = 0.0
+        self._last_state: Optional[tuple[int, bool]] = None
+        self._running = False
+        self._ev = None
+        self._cb = None
+        self._com_init = False
+
+    def mark_local_write(self) -> None:
+        self._last_local_write = time.monotonic()
+
+    @property
+    def is_running(self) -> bool:
+        return self._running
+
+    def start(self) -> bool:
+        if self._running or sys.platform != 'win32':
+            return False
+        try:
+            import comtypes
+            from comtypes import CLSCTX_ALL, CoCreateInstance, COMObject, GUID
+            from pycaw.pycaw import IAudioEndpointVolume, IAudioEndpointVolumeCallback, IMMDeviceEnumerator
+
+            try:
+                comtypes.CoInitialize()
+                self._com_init = True
+            except OSError:
+                self._com_init = False
+
+            outer = self
+
+            class _VolCallback(COMObject):
+                _com_interfaces_ = [IAudioEndpointVolumeCallback]
+
+                def OnNotify(self, pNotify):
+                    try:
+                        data = pNotify.contents
+                        pct = max(0, min(100, int(round(float(data.fMasterVolume) * 100.0))))
+                        muted = bool(data.bMuted)
+                        prev = outer._last_state
+                        outer._last_state = (pct, muted)
+                        if prev is None or prev == (pct, muted):
+                            return 0
+                        if (time.monotonic() - outer._last_local_write) < outer._grace_sec:
+                            return 0
+                        outer._on_external_change(pct, muted)
+                    except Exception:
+                        pass
+                    return 0
+
+            clsid_enum = GUID('{BCDE0395-E52F-467C-8E3D-C4579291692E}')
+            enumerator = CoCreateInstance(clsid_enum, IMMDeviceEnumerator, CLSCTX_ALL)
+            dev = enumerator.GetDefaultAudioEndpoint(0, 1)
+            ev = dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None).QueryInterface(IAudioEndpointVolume)
+            self._last_state = (
+                max(0, min(100, int(round(float(ev.GetMasterVolumeLevelScalar()) * 100.0)))),
+                bool(ev.GetMute()),
+            )
+            cb = _VolCallback()
+            ev.RegisterControlChangeNotify(cb)
+            self._ev = ev
+            self._cb = cb
+            self._running = True
+            return True
+        except Exception:
+            self.stop()
+            return False
+
+    def stop(self) -> None:
+        ev, cb = self._ev, self._cb
+        self._ev = None
+        self._cb = None
+        self._running = False
+        if ev is not None and cb is not None:
+            try:
+                ev.UnregisterControlChangeNotify(cb)
+            except Exception:
+                pass
+        if self._com_init:
+            try:
+                import comtypes
+                comtypes.CoUninitialize()
+            except Exception:
+                pass
+            self._com_init = False
+
+
 class VolumeOsdController(QObject):
     """Coordinates volume hotkey interception, themed OSD popup, and interactive mixer tray icon."""
 
     _action_signal = pyqtSignal(str)
+    _external_vol_signal = pyqtSignal(int, bool)
 
     def __init__(self, controller, api_factory=WinVolumeKeyAPI, backend_factory=None, wheel_hook_factory=TrayWheelHook):
         super().__init__(controller)
         self.controller = controller
         self._hook = VolumeKeyHook(lambda a: self._action_signal.emit(a), api_factory=api_factory)
+        self._ext_mon: Optional[ExternalVolumeMonitor] = None
         self._popup: Optional[VolumeOsdPopup] = None
         self._tray = MixerTrayController(
             controller,
@@ -757,6 +869,7 @@ class VolumeOsdController(QObject):
         self._backend_idle_timer.setSingleShot(True)
         self._backend_idle_timer.timeout.connect(self._release_backend)
         self._action_signal.connect(self._handle_action, Qt.ConnectionType.QueuedConnection)
+        self._external_vol_signal.connect(self._handle_external_volume, Qt.ConnectionType.QueuedConnection)
 
     def _get_backend(self):
         if self._backend is None:
@@ -799,8 +912,18 @@ class VolumeOsdController(QObject):
         if want_osd:
             hide_win10_volume_osd()
             self._hook.start()
+            if cfg.get('osd_external_volume', True) and self._ext_mon is None:
+                self._ext_mon = ExternalVolumeMonitor(lambda pct, muted: self._external_vol_signal.emit(int(pct), bool(muted)))
+                if not self._ext_mon.start():
+                    self._ext_mon = None
+            elif not cfg.get('osd_external_volume', True) and self._ext_mon is not None:
+                self._ext_mon.stop()
+                self._ext_mon = None
         else:
             self._hook.stop()
+            if self._ext_mon is not None:
+                self._ext_mon.stop()
+                self._ext_mon = None
             restore_win10_volume_osd()
             if self._popup is not None:
                 self._popup.hide()
@@ -830,6 +953,8 @@ class VolumeOsdController(QObject):
             self._last_device_name = dev_name
             if action in ('vol_up', 'tray_up'):
                 new_v = min(100, cur + step)
+                if self._ext_mon is not None:
+                    self._ext_mon.mark_local_write()
                 if muted:
                     backend.set_master_mute(False)
                     muted = False
@@ -837,10 +962,14 @@ class VolumeOsdController(QObject):
                 cur = new_v
             elif action in ('vol_down', 'tray_down'):
                 new_v = max(0, cur - step)
+                if self._ext_mon is not None:
+                    self._ext_mon.mark_local_write()
                 backend.set_master_volume(new_v)
                 cur = new_v
             elif action in ('vol_mute', 'tray_mute'):
                 muted = not muted
+                if self._ext_mon is not None:
+                    self._ext_mon.mark_local_write()
                 backend.set_master_mute(muted)
         except Exception:
             return
@@ -857,9 +986,25 @@ class VolumeOsdController(QObject):
         else:
             self._ensure_popup().show_level(cur, muted, self._last_device_name, near_tray=is_tray)
 
+    def _handle_external_volume(self, pct: int, muted: bool) -> None:
+        cfg = self.controller.cfg
+        if not cfg.get('replace_volume_osd', False) or not cfg.get('osd_external_volume', True):
+            return
+        if self._tray.is_visible or cfg.get('mixer_tray_icon', False):
+            self._tray.update_level(pct, muted, self._last_device_name)
+        mixer_win = getattr(self.controller, '_audio_mixer_win', None)
+        if mixer_win is not None and mixer_win.isVisible():
+            try:
+                mixer_win.refresh_from_backend()
+            except Exception:
+                pass
+        self._ensure_popup().show_level(pct, muted, self._last_device_name, near_tray=False)
+
     def _on_popup_volume(self, value: int) -> None:
         v = max(0, min(100, int(value)))
         try:
+            if self._ext_mon is not None:
+                self._ext_mon.mark_local_write()
             backend = self._get_backend()
             backend.set_master_volume(v)
         except Exception:
@@ -875,6 +1020,9 @@ class VolumeOsdController(QObject):
 
     def restore_windows_default(self) -> None:
         self._hook.stop()
+        if self._ext_mon is not None:
+            self._ext_mon.stop()
+            self._ext_mon = None
         restore_win10_volume_osd()
         if self._popup is not None:
             self._popup.hide()
@@ -884,6 +1032,9 @@ class VolumeOsdController(QObject):
     def teardown(self) -> None:
         self._backend_idle_timer.stop()
         self._hook.stop()
+        if self._ext_mon is not None:
+            self._ext_mon.stop()
+            self._ext_mon = None
         restore_win10_volume_osd()
         if self._popup is not None:
             try:

@@ -865,6 +865,9 @@ class AudioMixerWidget(QWidget):
         self._vol_write_hold[key] = (v, time.monotonic() + 0.65)
         if key == '_master':
             self._backend.set_master_volume(v)
+        elif key == '_mic':
+            if hasattr(self._backend, 'set_mic_volume'):
+                self._backend.set_mic_volume(v)
         else:
             self._backend.set_app_volume(key, v)
         if key in self._controls and 'pct' in self._controls[key]:
@@ -884,6 +887,9 @@ class AudioMixerWidget(QWidget):
     def _set_mute(self, key: str, muted: bool):
         if key == '_master':
             self._backend.set_master_mute(muted)
+        elif key == '_mic':
+            if hasattr(self._backend, 'set_mic_mute'):
+                self._backend.set_mic_mute(muted)
         else:
             self._backend.set_app_mute(key, muted)
         self.refresh_from_backend()
@@ -1293,6 +1299,31 @@ class AudioMixerWidget(QWidget):
             self._body_layout.addWidget(c_scroll, 1)
             self._apply_preset_size('compact', 268, min(390, 122 + max(1, len(snap.apps)) * 34), 238, 160)
 
+        if getattr(snap, 'has_mic', False):
+            mic_sl = self._slider_widget('_mic', snap.mic_volume)
+            mic_toggle = lambda: self._set_mute('_mic', not (self._snapshot.mic_muted if self._snapshot else snap.mic_muted))
+            mic_bar = _VolumeCard(mic_sl, self._step, on_mute=mic_toggle)
+            mic_bar.setObjectName('mixerTile')
+            mic_bar.setToolTip(f"{self._tr('Микрофон')}: {snap.mic_name or ''}".strip(': '))
+            mbl = QHBoxLayout(mic_bar)
+            mbl.setContentsMargins(7, 4, 7, 4)
+            mbl.setSpacing(6)
+            mic_btn = QPushButton('🔇' if snap.mic_muted else '🎙')
+            mic_btn.setObjectName('mixerIconBtn')
+            mic_btn.setFixedSize(22, 20)
+            mic_btn.setToolTip(self._tr('Отключить / включить микрофон'))
+            mic_btn.clicked.connect(mic_toggle)
+            mic_pct = QLabel('🔇' if snap.mic_muted else f'{snap.mic_volume}%')
+            mic_pct.setObjectName('mixerPct')
+            mic_pct.setFixedWidth(34)
+            mic_pct.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            mic_pct.setStyleSheet(f'color: {muted_c if snap.mic_muted else text_c};')
+            mbl.addWidget(mic_btn)
+            mbl.addWidget(mic_sl, 1)
+            mbl.addWidget(mic_pct)
+            self._controls['_mic'] = {'btn': mic_btn, 'slider': mic_sl, 'pct': mic_pct, 'card': mic_bar}
+            self._body_layout.addWidget(mic_bar)
+
     def _is_app_muted(self, key: str) -> bool:
         if self._snapshot:
             for ch in self._snapshot.apps:
@@ -1348,12 +1379,25 @@ class AudioMixerWidget(QWidget):
                     c['btn'].setToolTip(self._tr('Включить звук' if ch.muted else 'Отключить звук'))
                 if c.get('meter') is not None:
                     c['meter'].set_peak(ch.peak)
+        if '_mic' in self._controls and getattr(snap, 'has_mic', False):
+            mc = self._controls['_mic']
+            mic_v = self._effective_polled_volume('_mic', snap.mic_volume)
+            if 'slider' in mc and not self._dragging_slider and mc['slider'].value() != mic_v:
+                prev = mc['slider'].blockSignals(True)
+                mc['slider'].setValue(mic_v)
+                mc['slider'].blockSignals(prev)
+            if 'pct' in mc:
+                mc['pct'].setText('🔇' if snap.mic_muted else f'{mic_v}%')
+                mc['pct'].setStyleSheet(f'color: {muted_c if snap.mic_muted else text_c};')
+            if 'btn' in mc:
+                mc['btn'].setText('🔇' if snap.mic_muted else '🎙')
 
     def apply_snapshot(self, snap: MixerSnapshot):
         self._snapshot = snap
         sig = (
             self._preset(),
             self._show_meters(),
+            bool(getattr(snap, 'has_mic', False)),
             tuple((d.id, d.name, d.is_default) for d in snap.devices),
             tuple((c.key, c.pinned) for c in snap.apps),
             tuple(self.controller.cfg.get('mixer_hidden_devices', [])),

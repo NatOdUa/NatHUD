@@ -218,16 +218,37 @@ def _win32_foreground_info() -> Optional[tuple[int, str, bool, tuple[int, int, i
         return None
 
 
+def should_idle_autohide(
+    is_playing: bool,
+    idle_since: Optional[float],
+    now: float,
+    threshold_sec: int,
+) -> bool:
+    """Return True when playback has been idle/stopped for at least threshold_sec."""
+    try:
+        thr = int(threshold_sec or 0)
+    except (TypeError, ValueError):
+        return False
+    if thr <= 0 or is_playing or idle_since is None:
+        return False
+    return (float(now) - float(idle_since)) >= float(thr)
+
+
 class HudPolishController:
-    """Lazy Qt controller for opt-in Dynamic Pill & Smart Dodge."""
+    """Lazy Qt controller for opt-in Dynamic Pill, Smart Dodge & Idle Auto-Hide."""
 
     def __init__(self, hud):
+        import time
         from qt_compat.QtCore import QTimer
         self.hud = hud
         self._dodge_active = False
         self._pill_prev_geom: Optional[tuple[int, int, int, int]] = None
         self._pill_expanded = False
         self._pill_applied = False
+        self._pill_track_peek_until = 0.0
+        self._idle_since: Optional[float] = None
+        self._last_is_playing: Optional[bool] = None
+        self._clock = time.monotonic
 
         self._dodge_timer = QTimer(hud)
         self._dodge_timer.setInterval(350)
@@ -241,6 +262,10 @@ class HudPolishController:
         self._collapse_timer.setSingleShot(True)
         self._collapse_timer.setInterval(self._pill_collapse_ms())
         self._collapse_timer.timeout.connect(self._pill_collapse)
+
+        self._idle_timer = QTimer(hud)
+        self._idle_timer.setInterval(1000)
+        self._idle_timer.timeout.connect(self._idle_tick)
 
     def _pill_collapse_ms(self) -> int:
         try:
@@ -262,6 +287,7 @@ class HudPolishController:
         cfg = self.hud.cfg
         want_dodge = bool(cfg.get('smart_dodge_enabled', False))
         want_pill = bool(cfg.get('dynamic_pill_enabled', False))
+        want_idle = int(cfg.get('idle_autohide_sec', 0) or 0) > 0
 
         if want_dodge:
             if not self._dodge_timer.isActive():
@@ -284,21 +310,111 @@ class HudPolishController:
             if self._pill_applied:
                 self._exit_pill_mode()
 
+        if want_idle:
+            if not self._idle_timer.isActive():
+                self._idle_timer.start()
+        else:
+            if self._idle_timer.isActive():
+                self._idle_timer.stop()
+            self._idle_since = None
+            if getattr(self.hud, '_idle_hidden', False):
+                self._restore_from_idle()
+
     def teardown(self):
-        for t in (self._dodge_timer, self._pill_timer, self._collapse_timer):
+        for t in (self._dodge_timer, self._pill_timer, self._collapse_timer, self._idle_timer):
             if t.isActive():
                 t.stop()
         self._restore_opacity()
         if self._pill_applied:
             self._exit_pill_mode()
+        if getattr(self.hud, '_idle_hidden', False):
+            self._restore_from_idle()
+
+    def _anim_enabled(self) -> bool:
+        return bool(self.hud.cfg.get('enable_animations', True))
+
+    def _restore_from_idle(self):
+        hud = self.hud
+        if not getattr(hud, '_idle_hidden', False):
+            return
+        hud._idle_hidden = False
+        if not getattr(hud, '_explicit_hidden', False):
+            try:
+                hud.show()
+                if hasattr(hud, '_queue_taskbar_check') and self._taskbar_active():
+                    hud._queue_taskbar_check()
+            except Exception:
+                pass
+
+    def update_playback_activity(self, is_playing: bool):
+        playing = bool(is_playing)
+        self._last_is_playing = playing
+        if playing:
+            self._idle_since = None
+            if getattr(self.hud, '_idle_hidden', False):
+                self._restore_from_idle()
+        elif self._idle_since is None:
+            self._idle_since = self._clock()
+
+    def _idle_tick(self):
+        from qt_compat.QtCore import Qt
+        from qt_compat.QtGui import QCursor
+        from qt_compat.QtWidgets import QApplication
+        hud = self.hud
+        thr = int(hud.cfg.get('idle_autohide_sec', 0) or 0)
+        if thr <= 0:
+            self._idle_timer.stop()
+            self._restore_from_idle()
+            return
+        if getattr(hud, '_explicit_hidden', False):
+            return
+        playing = bool(self._last_is_playing)
+        if playing:
+            self._idle_since = None
+            if getattr(hud, '_idle_hidden', False):
+                self._restore_from_idle()
+            return
+        if self._idle_since is None:
+            self._idle_since = self._clock()
+            return
+        if getattr(hud, '_idle_hidden', False):
+            return
+        if (
+            QApplication.activePopupWidget()
+            or QApplication.activeModalWidget()
+            or QApplication.mouseButtons() != Qt.MouseButton.NoButton
+            or (hud.isVisible() and hud.frameGeometry().contains(QCursor.pos()))
+        ):
+            return
+        if should_idle_autohide(False, self._idle_since, self._clock(), thr):
+            hud._idle_hidden = True
+            try:
+                hud.hide()
+            except Exception:
+                pass
+
+    def notify_track_change(self, peek_ms: int = 3500):
+        if (
+            not self._pill_applied
+            or self._taskbar_active()
+            or not self.hud.cfg.get('edge_dock_peek_on_track', True)
+        ):
+            return
+        if self._pill_expanded:
+            return
+        self._pill_track_peek_until = self._clock() + max(1.0, float(peek_ms) / 1000.0)
+        self._set_pill_expanded(True)
+        self._collapse_timer.setInterval(int(peek_ms))
+        self._collapse_timer.start()
 
     # ── Smart Dodge ──────────────────────────────────────────────────────────
     def _restore_opacity(self):
         if self._dodge_active:
             self._dodge_active = False
             try:
+                from hud_dock import animate_opacity
                 base = float(getattr(self.hud, 'opacity', self.hud.cfg.get('opacity', 0.95)))
-                self.hud.setWindowOpacity(max(0.05, min(1.0, base)))
+                animate_opacity(self.hud, max(0.05, min(1.0, base)), enabled=self._anim_enabled())
             except Exception:
                 pass
 
@@ -346,7 +462,8 @@ class HudPolishController:
         if hit and not self._dodge_active:
             self._dodge_active = True
             try:
-                hud.setWindowOpacity(0.16)
+                from hud_dock import animate_opacity
+                animate_opacity(hud, 0.16, enabled=self._anim_enabled())
             except Exception:
                 pass
         elif not hit and self._dodge_active:
@@ -383,15 +500,20 @@ class HudPolishController:
             if hasattr(self.hud, '_apply_window_geometry'):
                 self.hud._apply_window_geometry()
 
+    def _set_pill_expanded(self, expanded: bool):
+        from hud_dock import animate_pos
+        self._pill_expanded = bool(expanded)
+        x, y, w, h = pill_geometry(self._workarea(), expanded=self._pill_expanded)
+        self.hud.resize(w, h)
+        animate_pos(self.hud, x, y, enabled=self._anim_enabled(), duration_ms=140)
+        if hasattr(self.hud, '_apply_window_geometry'):
+            self.hud._apply_window_geometry()
+
     def _pill_collapse(self):
         if not self._pill_applied or not self._pill_expanded:
             return
-        self._pill_expanded = False
-        x, y, w, h = pill_geometry(self._workarea(), expanded=False)
-        self.hud.resize(w, h)
-        self.hud.move(x, y)
-        if hasattr(self.hud, '_apply_window_geometry'):
-            self.hud._apply_window_geometry()
+        self._pill_track_peek_until = 0.0
+        self._set_pill_expanded(False)
 
     def _pill_tick(self):
         from qt_compat.QtCore import Qt
@@ -408,13 +530,9 @@ class HudPolishController:
         inside = hud.frameGeometry().contains(QCursor.pos())
         if inside:
             self._collapse_timer.stop()
+            self._pill_track_peek_until = 0.0
             if not self._pill_expanded:
-                self._pill_expanded = True
-                x, y, w, h = pill_geometry(self._workarea(), expanded=True)
-                hud.resize(w, h)
-                hud.move(x, y)
-                if hasattr(hud, '_apply_window_geometry'):
-                    hud._apply_window_geometry()
-        elif self._pill_expanded and not self._collapse_timer.isActive():
+                self._set_pill_expanded(True)
+        elif self._pill_expanded and self._clock() >= self._pill_track_peek_until and not self._collapse_timer.isActive():
             self._collapse_timer.setInterval(self._pill_collapse_ms())
             self._collapse_timer.start()

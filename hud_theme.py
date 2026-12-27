@@ -107,8 +107,43 @@ THEMES = {
         'btn_hover': 'rgba(255, 255, 255, 0.20)',
         'play_text': '#0a0d16',
         'is_glass': True,
-    }
+    },
+    'fluent_light': {
+        'name': 'Fluent Light',
+        'bg': '#f3f5f9', 'surface': '#ffffff', 'border': '#d2d8e4',
+        'accent': '#2563eb', 'accent_sec': '#7c3aed', 'accent_alt': '#dc2626',
+        'text': '#182033', 'text_muted': '#5b657d',
+        'btn_bg': '#e6eaf2', 'btn_border': '#cdd4e2', 'btn_hover': '#d8dfec',
+        'play_text': '#ffffff',
+        'is_light': True,
+    },
+    'catppuccin_latte': {
+        'name': 'Catppuccin Latte',
+        'bg': '#eff1f5', 'surface': '#e6e9ef', 'border': '#ccd0da',
+        'accent': '#1e66f5', 'accent_sec': '#8839ef', 'accent_alt': '#d20f39',
+        'text': '#4c4f69', 'text_muted': '#6c6f85',
+        'btn_bg': '#dce0e8', 'btn_border': '#bcc0cc', 'btn_hover': '#ccd0da',
+        'play_text': '#eff1f5',
+        'is_light': True,
+    },
 }
+
+
+def resolve_effective_theme_key(cfg: dict, win_theme: dict | None = None) -> str:
+    """Resolve theme key respecting optional Windows light/dark auto-switching."""
+    if not isinstance(cfg, dict):
+        return 'tokyo_night'
+    if cfg.get('auto_windows_theme', False):
+        if win_theme is None:
+            from win_backdrop import read_windows_theme
+            win_theme = read_windows_theme()
+        is_light = bool(win_theme.get('app_light') or win_theme.get('system_light'))
+        if is_light:
+            cand = str(cfg.get('auto_theme_light', 'fluent_light') or 'fluent_light')
+            return cand if (cand in THEMES or cand == 'custom') else 'fluent_light'
+        cand = str(cfg.get('auto_theme_dark', 'tokyo_night') or 'tokyo_night')
+        return cand if (cand in THEMES or cand == 'custom') else 'tokyo_night'
+    return str(cfg.get('theme', 'tokyo_night') or 'tokyo_night')
 
 
 def adapt_glass_palette(theme: dict, ambient_rgb=None) -> dict:
@@ -419,6 +454,7 @@ def get_menu_stylesheet(t):
     btn_bg = t.get('btn_bg', '#24263c')
     if isinstance(btn_bg, str) and btn_bg.strip().lower().startswith('rgba'):
         btn_bg = '#27304d'
+    sel_text = t.get('text', '#182033') if t.get('is_light') else 'white'
     return f"""
     QMenu {{
         background-color: {surf};
@@ -433,7 +469,7 @@ def get_menu_stylesheet(t):
     }}
     QMenu::item:selected {{
         background-color: {btn_bg};
-        color: white;
+        color: {sel_text};
     }}
     QMenu::separator {{
         height: 1px;

@@ -512,19 +512,26 @@ def snap_position(rect, workarea, enabled, distance=16):
     return x,y
 
 
-def dock_side(rect, workarea, distance=16):
-    """Only dock when the full window is near an actual left/right alignment."""
+def dock_side(rect, workarea, distance=16, allow_top=True):
+    """Only dock when the full window is near an actual left/right/top alignment."""
     x,y,w,h=rect; sx,sy,sw,sh=workarea
     if w<=6 or w>=sw or h>sh or y+h<=sy or y>=sy+sh: return None
-    d1=abs(x-sx); d2=abs(x+w-(sx+sw))
-    if min(d1,d2)>distance: return None
-    return 'left' if d1<=d2 else 'right'
+    candidates=[('left', abs(x-sx)), ('right', abs(x+w-(sx+sw)))]
+    if allow_top and h<sh:
+        candidates.append(('top', abs(y-sy)))
+    side, dist = min(candidates, key=lambda item: item[1])
+    if dist>distance: return None
+    return side
 
 
 def dock_position(rect, workarea, side, hidden, peek=12):
     """Keep an accessible strip on the selected display; no mixed screen coordinates."""
     x,y,w,h=rect; sx,sy,sw,sh=workarea
-    if side not in ('left','right'): return x,y
+    if side not in ('left','right','top'): return x,y
+    if side=='top':
+        x=max(sx,min(x,sx+max(0,sw-w)))
+        y=sy-h+min(h,peek) if hidden else sy
+        return x,y
     y=max(sy,min(y,sy+max(0,sh-h)))
     if side=='left': x=sx-w+min(w,peek) if hidden else sx
     else: x=sx+sw-min(w,peek) if hidden else sx+sw-w
@@ -532,9 +539,11 @@ def dock_position(rect, workarea, side, hidden, peek=12):
 
 
 def can_hide_at_edge(rect, area, screen, others, side):
-    """Do not move the hidden portion onto an adjacent monitor or under a vertical taskbar."""
+    """Do not move the hidden portion onto an adjacent monitor or under a taskbar."""
     ax,ay,aw,ah=area; sx,sy,sw,sh=screen
-    if side not in ('left','right'):return False
-    if (side=='left' and ax!=sx) or (side=='right' and ax+aw!=sx+sw):return False
+    if side not in ('left','right','top'):return False
+    if side=='left' and ax!=sx:return False
+    if side=='right' and ax+aw!=sx+sw:return False
+    if side=='top' and ay!=sy:return False
     x,y=dock_position(rect,area,side,True); w,h=rect[2:]
     return not any(min(x+w,ox+ow)>max(x,ox) and min(y+h,oy+oh)>max(y,oy) for ox,oy,ow,oh in others)

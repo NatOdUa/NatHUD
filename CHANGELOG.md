@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.32.0] - 2026-12-27
+
+### Added
+- **Edge Dock & Peek v2 (`hud_dock.py`, `desktop_mode.py`):** Extracted docking out of `nathud.pyw` into a dedicated module. Now supports **left, right, and top screen edges** (with multi-monitor and top-bar protection), configurable reveal triggers (**On mouse hover / On pull-tab click / Both**), sleek directional pull-tab (`‹ › ⌄ ⌃`), works even with `lock_position` enabled, persists docked edge/screen across restarts, and peeks automatically for `3.5s` on track changes.
+- **Smooth UI Animations & Opt-In Marquee (`hud_dock.py`, `hud_polish.py`, `hud_widgets.py`):** 140–150ms `OutCubic` `QPropertyAnimation` for Dock & Peek, Dynamic Pill, Smart Dodge, and Volume OSD (automatically honors Windows `SPI_GETCLIENTAREAANIMATION` and `enable_animations`). Opt-in smooth marquee scrolling for long track titles in `StripTitleLabel` (`0% CPU` when disabled, paused, hidden, or text fits).
+- **Idle / Pause Auto-Hide & Track-Change Pill Peek (`hud_polish.py`):** Optional `idle_autohide_sec` hides the HUD (including taskbar widget mode) after inactivity/pause and brings it back immediately on playback. Dynamic Pill peeks on track change when `edge_dock_peek_on_track` is enabled.
+- **Light Themes, Auto Windows Theme & Safe Win11 Acrylic (`hud_theme.py`, `win_backdrop.py`, `volume_osd_hook.py`):** Added **Fluent Light** and **Catppuccin Latte** themes, optional Windows light/dark auto-switching (`AppsUseLightTheme` / `SystemUsesLightTheme`), adaptive dark speaker tray icon on light taskbars, and safe Win11 DWM rounded corners + Acrylic blur for Liquid Glass (automatically disabled during drag and never applied to embedded `WS_CHILD` taskbar windows).
+- **1-Click SMTC App Blacklist (`smtc_controller.py`, `hud_actions.py`, `hud_settings.py`):** Ignore noisy apps (Discord, Telegram, WhatsApp, etc.) directly from the source switcher menu (`Ignore <app>`) or in **Settings → Sources** (`smtc_ignored_apps`), with quick restore submenu.
+- **Microphone Control in Mixer + Mic Mute Hotkey (`mixer_backend.py`, `hud_mixer_popover.py`, `hotkey_support.py`):** Compact capture device footer bar (`🎙` mute + slider + `%`) inside the audio mixer when a microphone is present, plus optional `toggle_mic_mute` global hotkey slot.
+- **External Hardware Volume Monitor (`volume_osd_hook.py`):** Opt-in WASAPI `IAudioEndpointVolumeCallback` listener in Mode 4 (`replace_volume_osd`) displays the themed OSD when volume changes via Bluetooth headsets or USB DAC knobs.
+- **Taskbar Monitor Picker (`hud_settings.py`):** Select a specific monitor for the Windows 11 taskbar strip directly in **Settings → Size**.
+
+### Fixed
+- **Useful Cover Art Click (`hud_actions.py`, `hud_layouts.py`):** Left-clicking cover art now **focuses the active player window** (falling back to a crisp 260×260 rounded cover preview popup) instead of hiding the cover art itself. Configurable in **Settings → Mouse → Cover art click** (`focus` / `preview` / `toggle_cover` / `off`).
+
 ## [2.31.12] - 2026-12-27
 
 ### Fixed

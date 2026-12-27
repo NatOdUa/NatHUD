@@ -75,6 +75,8 @@ a = Analysis(
         'hud_shortcuts_popup',
         'hud_extras',
         'hud_polish',
+        'hud_dock',
+        'win_backdrop',
         'mixer_backend',
         'hud_mixer_popover',
         'volume_osd_hook',

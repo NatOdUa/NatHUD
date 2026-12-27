@@ -75,6 +75,10 @@ class MixerSnapshot:
     master_muted: bool
     master_peak: float
     apps: tuple[AppAudioChannel, ...]
+    mic_volume: int = 0
+    mic_muted: bool = False
+    mic_name: str = ''
+    has_mic: bool = False
 
 
 def clamp_percent(value) -> int:
@@ -493,6 +497,7 @@ class WinAudioMixerBackend:
             pinned=pinned,
             hidden=hidden,
         )
+        mic_vol, mic_muted, mic_name, has_mic = self.get_mic_state()
         return MixerSnapshot(
             devices=tuple(devices),
             default_device_id=default_id,
@@ -500,6 +505,10 @@ class WinAudioMixerBackend:
             master_muted=master_muted,
             master_peak=master_peak,
             apps=apps,
+            mic_volume=mic_vol,
+            mic_muted=mic_muted,
+            mic_name=mic_name,
+            has_mic=has_mic,
         )
 
     def poll_peaks(self) -> tuple[float, dict[str, float]]:
@@ -664,6 +673,58 @@ class WinAudioMixerBackend:
         if self.set_default_device(nxt_id):
             return next((d for d in devices if d.id == nxt_id), None)
         return None
+
+    def _default_capture_volume(self):
+        from comtypes import CLSCTX_ALL
+        from pycaw.pycaw import IAudioEndpointVolume
+
+        dev = self._enumerator.GetDefaultAudioEndpoint(1, 1)  # eCapture, eMultimedia
+        iface = dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+        return iface.QueryInterface(IAudioEndpointVolume), dev
+
+    def get_mic_state(self) -> tuple[int, bool, str, bool]:
+        """Return (volume_pct, muted, device_name, has_mic) for the default capture endpoint."""
+        if not self._ensure_com():
+            return (0, False, '', False)
+        try:
+            ev, dev = self._default_capture_volume()
+            vol = clamp_percent(ev.GetMasterVolumeLevelScalar() * 100.0)
+            muted = bool(ev.GetMute())
+            name = self._read_device_name(dev)
+            return (vol, muted, name, True)
+        except Exception:
+            return (0, False, '', False)
+
+    def set_mic_volume(self, percent: int) -> bool:
+        if not self._ensure_com():
+            return False
+        try:
+            ev, _dev = self._default_capture_volume()
+            ev.SetMasterVolumeLevelScalar(clamp_percent(percent) / 100.0, None)
+            return True
+        except Exception:
+            return False
+
+    def set_mic_mute(self, muted: bool) -> bool:
+        if not self._ensure_com():
+            return False
+        try:
+            ev, _dev = self._default_capture_volume()
+            ev.SetMute(int(bool(muted)), None)
+            return True
+        except Exception:
+            return False
+
+    def toggle_mic_mute(self) -> Optional[bool]:
+        if not self._ensure_com():
+            return None
+        try:
+            ev, _dev = self._default_capture_volume()
+            nxt = not bool(ev.GetMute())
+            ev.SetMute(int(nxt), None)
+            return nxt
+        except Exception:
+            return None
 
     def release(self):
         self._clear_session_cache()

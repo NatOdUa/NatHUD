@@ -77,6 +77,8 @@ from taskbar_backends import (
     TaskbarBackendController, TASKBAR_BACKENDS, TASKBAR_WIDTH_MODES, APPBAR_EDGES, DEFAULT_TASKBAR_BACKEND, clamp_taskbar_sizing_rect, compute_taskbar_offset_x, handle_taskbar_middle_drag, finish_taskbar_middle_drag,
 )
 from desktop_mode import DesktopPolicy, WindowsDesktop, mode_from_config, MODES, recover_position, snap_position, dock_side, dock_position, can_hide_at_edge, clamp_position
+from hud_dock import EdgeDockController
+from hud_theme import resolve_effective_theme_key
 from mpv_support import ReplyReader, BatchReplyReader, select_pipe, collect_snapshot, collect_batch_snapshot, sanitize_mpv_title, SnapshotPoller, MAX_IPC_BYTES
 from network_remote_manager import NetworkRemoteManager
 from network_media.models import Capability, Command, ConnectionState, PlaybackState, DeviceInfo
@@ -304,6 +306,20 @@ DEFAULT_CONFIG = {
     "free_desktop_mode": False,
     "enable_karaoke_lyrics": False,
     "edge_dock_enabled": False,
+    "edge_dock_trigger": "hover",
+    "edge_dock_saved_side": "",
+    "edge_dock_saved_screen": "",
+    "edge_dock_peek_on_track": True,
+    "idle_autohide_sec": 0,
+    "cover_click_action": "focus",
+    "enable_animations": True,
+    "enable_title_marquee": False,
+    "enable_acrylic_blur": True,
+    "auto_windows_theme": False,
+    "auto_theme_dark": "tokyo_night",
+    "auto_theme_light": "fluent_light",
+    "smtc_ignored_apps": [],
+    "osd_external_volume": True,
     "enable_global_hotkeys": False,
     "global_hotkey_bindings": dict(DEFAULT_BINDINGS),
     "feishin_executable": "",
@@ -778,6 +794,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._active_app_name = 'NatHUD'
         self._active_app_icon = '🎵'
         self.smtc = SmtcController()
+        self.smtc.set_ignored_apps(self.cfg.get('smtc_ignored_apps', []))
         self.smtc.start()
 
         # Theme initialization
@@ -863,13 +880,16 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._current_lyrics_identity = None
         self._current_duration = 0.0
 
-        # Edge Dock and snap are independent. Dock only after deliberate drag.
-        self._docked_side = None
-        self._dock_screen_name = None
-        self._dock_hide_timer = QTimer(self)
-        self._dock_hide_timer.setSingleShot(True)
-        self._dock_hide_timer.timeout.connect(self._slide_in_dock)
-        self._dock_hover_timer=QTimer(self);self._dock_hover_timer.setInterval(150);self._dock_hover_timer.timeout.connect(self._dock_hover_poll)
+        # Edge Dock & Peek v2 (left/right/top, hover/click/both, pull-tab, track peek)
+        self._dock_ctrl = EdgeDockController(self)
+        self._dock_hide_timer = self._dock_ctrl.hide_timer
+        self._dock_hover_timer = self._dock_ctrl.hover_timer
+        self._idle_hidden = False
+        self._auto_theme_timer = QTimer(self)
+        self._auto_theme_timer.setInterval(5000)
+        self._auto_theme_timer.timeout.connect(self._check_auto_windows_theme)
+        if self.cfg.get('auto_windows_theme', False):
+            self._auto_theme_timer.start()
 
         # Global Hotkeys listener
         self.hotkey_listener = GlobalHotkeyListener(self.cfg.get('global_hotkey_bindings'))
@@ -1125,6 +1145,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             self._manual_show()
 
     def _manual_show(self):
+        self._idle_hidden = False
         self._clear_dock(reveal=True)
         self._explicit_hidden = False
         self._desktop_wanted = True
@@ -1260,9 +1281,19 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 lw.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
 
     def _resolve_theme(self, theme_key):
+        if self.cfg.get('auto_windows_theme', False) and theme_key == self.cfg.get('theme', 'tokyo_night'):
+            theme_key = resolve_effective_theme_key(self.cfg)
         if theme_key == 'custom':
             return load_custom_theme()
         return dict(THEMES.get(theme_key, THEMES['tokyo_night']))
+
+    def _check_auto_windows_theme(self):
+        if not self.cfg.get('auto_windows_theme', False):
+            self._auto_theme_timer.stop()
+            return
+        eff = resolve_effective_theme_key(self.cfg)
+        if eff != getattr(self, '_applied_effective_theme', self.current_theme_key):
+            self.apply_theme(self.cfg.get('theme', 'tokyo_night'))
 
 
     def get_effective_border_radius(self, w=None, h=None):
@@ -1519,6 +1550,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             self._toggle_visible()
         elif act == 'toggle_mixer': self._toggle_audio_mixer()
         elif act == 'cycle_audio_device': self._cycle_audio_device()
+        elif act == 'toggle_mic_mute': __import__('hud_actions').toggle_mic_mute(self)
 
     def _command_source(self):
         return command_source(getattr(self,'media_source','auto'),getattr(self,'_active_source','feishin'))
@@ -1627,11 +1659,17 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         else:
             self._show_temp_cube_status("🎤 Караоке ВКЛ")
 
-    def _dock_screen(self):
-        if self._dock_screen_name is None:
-            return None
-        return next((screen for screen in QApplication.screens()
-                     if screen.name() == self._dock_screen_name), None)
+    def _dock_screen(self): return self._dock_ctrl.dock_screen()
+    @property
+    def _docked_side(self): return self._dock_ctrl.side if hasattr(self, '_dock_ctrl') else None
+    @_docked_side.setter
+    def _docked_side(self, val):
+        if hasattr(self, '_dock_ctrl'): self._dock_ctrl.side = val
+    @property
+    def _dock_screen_name(self): return self._dock_ctrl.screen_name if hasattr(self, '_dock_ctrl') else None
+    @_dock_screen_name.setter
+    def _dock_screen_name(self, val):
+        if hasattr(self, '_dock_ctrl'): self._dock_ctrl.screen_name = val
 
     def _taskbar_overlay_active(self):
         return sys.platform == 'win32' and getattr(self,'window_layer_mode',None) == 'top' and getattr(self,'cfg',{}).get('taskbar_overlay') is True
@@ -1923,24 +1961,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._update_layer_actions()
         self._show_toast('Панель задач: свободное размещение' if checked else 'Обычная рабочая область')
 
-    def _clear_dock(self, reveal=False):
-        if hasattr(self, '_dock_hide_timer'): self._dock_hide_timer.stop()
-        if hasattr(self, '_dock_hover_timer'): self._dock_hover_timer.stop()
-        if reveal and getattr(self, '_docked_side', None): self._slide_out_dock()
-        self._docked_side = None
-        self._dock_screen_name = None
-
-    def _toggle_edge_dock(self, checked):
-        self.cfg['edge_dock_enabled'] = bool(checked)
-        if not checked:
-            self._clear_dock(reveal=True)
-            self._persist_geometry()
-        else:
-            # Don't hide the window beneath an open menu; arm on the next drag.
-            self._clear_dock(reveal=True)
-        if hasattr(self, 'tray_dock_act'): self.tray_dock_act.setChecked(bool(checked))
-        save_config(self.cfg)
-        self._show_temp_cube_status('Док: вкл' if checked else 'Док: выкл')
+    def _clear_dock(self, reveal=False): self._dock_ctrl.clear(reveal=reveal)
+    def _toggle_edge_dock(self, checked): self._dock_ctrl.toggle_enabled(checked)
 
     def _snap_drag_position(self, pos, cursor):
         screen = (QApplication.screenAt(cursor)
@@ -1952,71 +1974,11 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         xy = snap_position((pos.x(), pos.y(), self.width(), self.height()), self._workarea(screen), True, self.cfg.get('snap_distance_px',16))
         return QPoint(*xy)
 
-    def _dock_allowed(self, screen, side):
-        def box(r): return r.x(),r.y(),r.width(),r.height()
-        rect=(self.x(),self.y(),self.width(),self.height())
-        others=[box(sc.geometry()) for sc in QApplication.screens() if sc!=screen]
-        return can_hide_at_edge(rect,self._workarea(screen),box(screen.geometry()),others,side)
-
-    def _check_edge_dock(self, cursor):
-        self._clear_dock()
-        if self._taskbar_overlay_active() or not self.cfg.get('edge_dock_enabled', False) or self.lock_position:
-            return
-        screen = QApplication.screenAt(cursor)
-        if screen is None: return
-        side = dock_side((self.x(), self.y(), self.width(), self.height()), self._workarea(screen))
-        if side is None or not self._dock_allowed(screen,side): return
-        self._docked_side = side
-        self._dock_screen_name = screen.name()
-        if hasattr(self,'_dock_hover_timer'):self._dock_hover_timer.start()
-        self._slide_out_dock()
-        self._dock_hide_timer.start(1500)
-
-    def _dock_hover_poll(self):
-        # WM_NCHITTEST may consume hover on the thin visible strip. Poll only while armed.
-        side=getattr(self,'_docked_side',None)
-        if not side or not self.cfg.get('edge_dock_enabled',False) or self.lock_position:
-            self._dock_hover_timer.stop();return
-        if not self.isVisible() or self.isMinimized() or self._explicit_hidden:return
-        if QApplication.activePopupWidget() or QApplication.activeModalWidget() or QApplication.mouseButtons()!=Qt.MouseButton.NoButton:return
-        screen=self._dock_screen()
-        if not screen:self._clear_dock();self._schedule_screen_recovery();return
-        here=(self.x(),self.y(),self.width(),self.height())
-        hidden=here[:2]==dock_position(here,self._workarea(screen),side,True)
-        inside=self.rect().contains(self.mapFromGlobal(QCursor.pos()))
-        if inside:
-            self._dock_hide_timer.stop()
-            if hidden:self._slide_out_dock()
-        elif not hidden and not self._dock_hide_timer.isActive():self._dock_hide_timer.start(1500)
-
-    def _slide_out_dock(self):
-        side = getattr(self, '_docked_side', None)
-        if not side: return
-        if hasattr(self, '_dock_hide_timer'): self._dock_hide_timer.stop()
-        screen = self._dock_screen()
-        if screen is None: return
-        pos = dock_position((self.x(), self.y(), self.width(), self.height()), self._workarea(screen), side, False)
-        self.move(*pos)
-
-    def _slide_in_dock(self):
-        if not self.cfg.get('edge_dock_enabled', False) or self.lock_position or not getattr(self, '_docked_side', None):
-            return
-        if not self.isVisible() or self.isMinimized() or self._explicit_hidden: return
-        if QApplication.activePopupWidget() or QApplication.activeModalWidget() or QApplication.mouseButtons() != Qt.MouseButton.NoButton:
-            self._dock_hide_timer.start(1500)
-            return
-        if self.rect().contains(self.mapFromGlobal(QCursor.pos())): return
-        screen = self._dock_screen()
-        if screen is None:
-            self._clear_dock()
-            self._schedule_screen_recovery()
-            return
-        rect=(self.x(),self.y(),self.width(),self.height())
-        if not self._dock_allowed(screen,self._docked_side):
-            self._clear_dock(reveal=True)
-            return
-        pos = dock_position(rect, self._workarea(screen), self._docked_side, True)
-        self.move(*pos)
+    def _dock_allowed(self, screen, side): return self._dock_ctrl.dock_allowed(screen, side)
+    def _check_edge_dock(self, cursor): self._dock_ctrl.check_arm(cursor)
+    def _dock_hover_poll(self): self._dock_ctrl.hover_poll()
+    def _slide_out_dock(self): self._dock_ctrl.slide_out()
+    def _slide_in_dock(self): self._dock_ctrl.slide_in()
 
     def _async_fetch_lrclib(self, title, artist, duration):
         key = lyrics_key(title, artist, duration)
@@ -2057,9 +2019,18 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
     def apply_theme(self, theme_key):
         self.current_theme_key = theme_key
-        self.current_theme = self._resolve_theme(theme_key)
+        eff_key = resolve_effective_theme_key({**self.cfg, 'theme': theme_key})
+        self._applied_effective_theme = eff_key
+        self.current_theme = self._resolve_theme(eff_key)
         self.cfg['theme'] = theme_key
         save_config(self.cfg)
+        if hasattr(self, '_auto_theme_timer'):
+            if self.cfg.get('auto_windows_theme', False):
+                if not self._auto_theme_timer.isActive(): self._auto_theme_timer.start()
+            else:
+                self._auto_theme_timer.stop()
+        if hasattr(self, '_dock_ctrl'): self._dock_ctrl.apply_theme()
+        __import__('hud_actions').sync_effective_theme_state(self)
 
         # 1. Update card stylesheet and ambient glow
         self._update_ambient_glow(getattr(self, '_current_dominant_color', None))
@@ -3020,8 +2991,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         if hasattr(self,'_persist_timer'): self._persist_timer.stop()
         self._persist_geometry()
         if hasattr(self,'_status_timer'): self._status_timer.stop()
-        if hasattr(self,'_dock_hide_timer'): self._dock_hide_timer.stop()
-        if hasattr(self,'_dock_hover_timer'): self._dock_hover_timer.stop()
+        if hasattr(self,'_dock_ctrl'): self._dock_ctrl.teardown()
+        if hasattr(self,'_auto_theme_timer'): self._auto_theme_timer.stop()
         if hasattr(self,'_desktop_timer'): self._desktop_timer.stop()
         if hasattr(self,'_taskbar_event_timer'): self._taskbar_event_timer.stop()
         native = getattr(self,'_desktop_native',None)

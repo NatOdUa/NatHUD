@@ -128,6 +128,7 @@ def show_sessions_menu(self, global_pos=None):
     act_auto.setChecked(self.media_source == 'auto' and self.smtc.selected_app_id is None)
     act_auto.triggered.connect(lambda: self._reset_to_auto_source())
     menu.addAction(act_auto)
+    add_smtc_ignore_menu_actions(self, menu)
     pos = global_pos or QCursor.pos()
     self._localize_menu(menu)
     menu.exec(pos)
@@ -411,8 +412,14 @@ def init_optional_extensions(self):
         sync_volume_osd(self)
     if self.cfg.get('user_plugins_enabled', False):
         sync_user_plugins(self)
-    if self.cfg.get('dynamic_pill_enabled', False) or self.cfg.get('smart_dodge_enabled', False):
+    if self.cfg.get('dynamic_pill_enabled', False) or self.cfg.get('smart_dodge_enabled', False) or int(self.cfg.get('idle_autohide_sec', 0) or 0) > 0:
         sync_hud_polish(self)
+    if self.cfg.get('edge_dock_enabled', False) and self.cfg.get('edge_dock_saved_side', ''):
+        dc = getattr(self, '_dock_ctrl', None)
+        if dc is not None:
+            dc.restore_saved()
+    if self.cfg.get('auto_windows_theme', False):
+        sync_effective_theme_state(self)
     if self.cfg.get('auto_ducking_enabled', False):
         sync_auto_ducking(self)
 
@@ -525,7 +532,11 @@ def import_theme_share_code(self):
 
 
 def sync_hud_polish(self):
-    want = bool(self.cfg.get('dynamic_pill_enabled', False) or self.cfg.get('smart_dodge_enabled', False))
+    want = bool(
+        self.cfg.get('dynamic_pill_enabled', False)
+        or self.cfg.get('smart_dodge_enabled', False)
+        or int(self.cfg.get('idle_autohide_sec', 0) or 0) > 0
+    )
     ctrl = getattr(self, '_hud_polish_ctrl', None)
     if not want:
         if ctrl is not None:
@@ -536,6 +547,34 @@ def sync_hud_polish(self):
         ctrl = HudPolishController(self)
         self._hud_polish_ctrl = ctrl
     ctrl.apply_config()
+
+
+def notify_playback_view_state(self, title: str, is_playing: bool):
+    """Lightweight hook from renderer for marquee, track-change peek & idle auto-hide."""
+    marquee_on = bool(self.cfg.get('enable_title_marquee', False))
+    for attr in ('strip_title_lbl', 'title_lbl', 'card_title_lbl'):
+        lbl = getattr(self, attr, None)
+        if lbl is not None and hasattr(lbl, 'set_marquee_enabled'):
+            lbl.set_marquee_enabled(marquee_on)
+            lbl.set_marquee_playing(bool(is_playing))
+    t_str = str(title or '').strip()
+    prev_t = getattr(self, '_last_peek_track_title', None)
+    self._last_peek_track_title = t_str
+    if t_str and prev_t is not None and t_str != prev_t:
+        dc = getattr(self, '_dock_ctrl', None)
+        if dc is not None and dc.side:
+            dc.notify_track_change()
+        pc = getattr(self, '_hud_polish_ctrl', None)
+        if pc is not None:
+            pc.notify_track_change()
+    pc = getattr(self, '_hud_polish_ctrl', None)
+    if pc is not None:
+        pc.update_playback_activity(bool(is_playing))
+    elif int(self.cfg.get('idle_autohide_sec', 0) or 0) > 0:
+        sync_hud_polish(self)
+        pc = getattr(self, '_hud_polish_ctrl', None)
+        if pc is not None:
+            pc.update_playback_activity(bool(is_playing))
 
 
 def teardown_hud_polish(self):
@@ -829,6 +868,9 @@ def handle_left_move(self, e) -> bool:
             return True
         self._left_drag_moved = True
         self._left_click_armed = False
+        if not getattr(self, '_is_dragging_window', False):
+            self._is_dragging_window = True
+            sync_effective_theme_state(self)
         if getattr(self, '_docked_side', None):
             self._clear_dock()
         self.move(self._snap_drag_position(cursor - drag_pos, cursor))
@@ -850,6 +892,8 @@ def handle_left_release(self, e) -> bool:
     self._left_drag_moved = False
     self._left_press_origin = None
     if moved:
+        self._is_dragging_window = False
+        sync_effective_theme_state(self)
         if hasattr(self, '_persist_timer'):
             self._persist_timer.stop()
         self._check_edge_dock(e.globalPosition().toPoint())
@@ -967,3 +1011,209 @@ def add_follow_taskbar_menu_action(self, menu, save_config_fn):
     act.triggered.connect(lambda checked: toggle_follow_taskbar(self, checked, save_config_fn))
     menu.aboutToShow.connect(lambda: act.setChecked(self.cfg.get('fullscreen_behavior', 'keep') == 'follow_taskbar'))
     return act
+
+
+def toggle_cover_preview(self):
+    """Lazy 280x280 rounded cover art preview popup (closes on click/Esc/blur)."""
+    from qt_compat.QtCore import Qt, QEvent
+    from qt_compat.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+    from hud_render import create_default_cover_pixmap, make_rounded_pixmap
+
+    pop = getattr(self, '_cover_preview_popup', None)
+    if pop is not None and pop.isVisible():
+        pop.hide()
+        return
+
+    if pop is None:
+        class _CoverPreviewPopup(QWidget):
+            def __init__(self, ctrl):
+                super().__init__(None)
+                self.ctrl = ctrl
+                self.setWindowFlags(
+                    Qt.WindowType.Tool
+                    | Qt.WindowType.FramelessWindowHint
+                    | Qt.WindowType.WindowStaysOnTopHint
+                )
+                self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+                outer = QVBoxLayout(self)
+                outer.setContentsMargins(0, 0, 0, 0)
+                self.card = QFrame(self)
+                self.card.setObjectName('CoverPreviewCard')
+                lay = QVBoxLayout(self.card)
+                lay.setContentsMargins(10, 10, 10, 10)
+                lay.setSpacing(6)
+                self.img = QLabel()
+                self.img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.img.setFixedSize(260, 260)
+                self.title = QLabel('')
+                self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.title.setWordWrap(True)
+                self.artist = QLabel('')
+                self.artist.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.artist.setWordWrap(True)
+                lay.addWidget(self.img)
+                lay.addWidget(self.title)
+                lay.addWidget(self.artist)
+                outer.addWidget(self.card)
+
+            def mousePressEvent(self, _e):
+                self.hide()
+
+            def keyPressEvent(self, e):
+                if e.key() == Qt.Key.Key_Escape:
+                    self.hide()
+                    e.accept()
+                    return
+                super().keyPressEvent(e)
+
+            def changeEvent(self, e):
+                if e.type() == QEvent.Type.WindowDeactivate and self.isVisible():
+                    self.hide()
+                super().changeEvent(e)
+
+        pop = _CoverPreviewPopup(self)
+        self._cover_preview_popup = pop
+
+    t = getattr(self, 'current_theme', {}) or {}
+    pop.card.setStyleSheet(
+        f"#CoverPreviewCard {{ background: {t.get('surface', '#171826')}; "
+        f"border: 1px solid {t.get('accent', '#7aa2f7')}; border-radius: 12px; }}"
+        f"QLabel {{ color: {t.get('text', '#eef2ff')}; background: transparent; border: none; }}"
+    )
+    pix = getattr(self, '_current_full_pixmap', None)
+    if pix is not None and not pix.isNull():
+        pop.img.setPixmap(make_rounded_pixmap(pix, 260, 10, self.devicePixelRatioF()))
+    else:
+        pop.img.setPixmap(create_default_cover_pixmap(260, 10, self.devicePixelRatioF()))
+    st = getattr(self, '_last_rendered_state', None) or {}
+    pop.title.setText(str(st.get('title') or getattr(self, '_current_title', '') or 'NatHUD'))
+    pop.artist.setText(str(st.get('artist') or getattr(self, '_current_artist', '') or ''))
+    pop.artist.setStyleSheet(f"color: {t.get('text_muted', '#8893b8')}; font-size: 11px;")
+    pop.title.setStyleSheet(f"color: {t.get('text', '#eef2ff')}; font-size: 12px; font-weight: bold;")
+    pop.adjustSize()
+    scr = self.screen() or __import__('qt_compat.QtWidgets', fromlist=['QApplication']).QApplication.primaryScreen()
+    if scr is not None:
+        ag = scr.availableGeometry()
+        x = max(ag.left() + 8, min(self.x() + (self.width() - pop.width()) // 2, ag.right() - pop.width() - 8))
+        y = self.y() - pop.height() - 8
+        if y < ag.top() + 8:
+            y = min(ag.bottom() - pop.height() - 8, self.y() + self.height() + 8)
+        pop.move(x, y)
+    pop.show()
+    pop.raise_()
+    pop.activateWindow()
+
+
+def handle_cover_click(self):
+    """Handle LMB click on cover art across Wide, Card, and Strip layouts."""
+    action = str(self.cfg.get('cover_click_action', 'focus') or 'focus')
+    if action == 'off':
+        return
+    if action == 'toggle_cover':
+        self._toggle_show_cover()
+        return
+    if action == 'preview':
+        toggle_cover_preview(self)
+        return
+    # Default: focus the active player window, falling back to cover preview
+    hint = ''
+    smtc = getattr(self, 'smtc', None) or getattr(self, 'smtc_ctrl', None)
+    if smtc is not None:
+        st = smtc.get_state() or {}
+        hint = str(st.get('app_id') or st.get('app_name') or '')
+    if not hint:
+        hint = str(getattr(self, '_active_app_name', '') or '')
+    from win_backdrop import focus_window_for_app
+    if not focus_window_for_app(hint):
+        toggle_cover_preview(self)
+
+
+def toggle_mic_mute(self):
+    """Lazy-load WASAPI backend to toggle default microphone mute and show toast."""
+    try:
+        from mixer_backend import WinAudioMixerBackend
+        backend = WinAudioMixerBackend()
+        try:
+            muted = backend.toggle_mic_mute()
+        finally:
+            backend.release()
+        if muted is None:
+            self._show_toast('Микрофон не найден')
+        else:
+            self._show_toast('🎙 Микрофон выключен' if muted else '🎙 Микрофон включён')
+        mw = getattr(self, '_audio_mixer_win', None)
+        if mw is not None and mw.isVisible():
+            mw.refresh_from_backend()
+    except Exception:
+        self._show_toast('Микрофон не найден')
+
+
+def set_smtc_ignored_apps(self, apps):
+    """Normalize, persist, and immediately push SMTC ignore list to SmtcController."""
+    clean = []
+    seen = set()
+    for item in apps or ():
+        s = str(item or '').strip()
+        low = s.casefold()
+        if s and low not in seen:
+            seen.add(low)
+            clean.append(s)
+    self.cfg['smtc_ignored_apps'] = clean
+    smtc = getattr(self, 'smtc', None) or getattr(self, 'smtc_ctrl', None)
+    if smtc is not None and hasattr(smtc, 'set_ignored_apps'):
+        smtc.set_ignored_apps(clean)
+    if hasattr(self, '_persist_settings'):
+        self._persist_settings()
+    return clean
+
+
+def add_smtc_ignore_menu_actions(self, menu):
+    """Append 1-click SMTC blacklist/restore entries to the source switcher menu."""
+    tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+    ignored = list(self.cfg.get('smtc_ignored_apps') or [])
+    cur_name = ''
+    cur_id = ''
+    smtc = getattr(self, 'smtc', None) or getattr(self, 'smtc_ctrl', None)
+    if smtc is not None:
+        st = smtc.get_state() or {}
+        if st.get('has_session'):
+            cur_id = str(st.get('app_id') or '')
+            cur_name = str(st.get('app_name') or cur_id)
+    if cur_name or ignored:
+        menu.addSeparator()
+    if cur_name:
+        target = cur_name or cur_id
+        def _ignore_cur():
+            cur_list = list(self.cfg.get('smtc_ignored_apps') or [])
+            cur_list.append(target)
+            set_smtc_ignored_apps(self, cur_list)
+            self._show_toast(f"{tr('Игнорируется')}: {target}")
+        menu.addAction(f"🚫 {tr('Игнорировать')}: {target}", _ignore_cur)
+    if ignored:
+        sub = menu.addMenu(f"{tr('Восстановить игнорируемые')} ({len(ignored)})")
+        sub.setStyleSheet(menu.styleSheet())
+        for name in ignored:
+            def _restore(_c=False, n=name):
+                nxt = [x for x in (self.cfg.get('smtc_ignored_apps') or []) if x.casefold() != n.casefold()]
+                set_smtc_ignored_apps(self, nxt)
+                self._show_toast(f"{tr('Восстановлен')}: {n}")
+            sub.addAction(name, _restore)
+        sub.addSeparator()
+        sub.addAction(tr('Очистить список'), lambda: (set_smtc_ignored_apps(self, []), self._show_toast(tr('Список очищен'))))
+
+
+def sync_effective_theme_state(self):
+    """Apply Win11 Acrylic/DWM corners safely (never on embedded WS_CHILD or during drag)."""
+    try:
+        from win_backdrop import apply_win11_backdrop
+        hwnd = int(self.winId())
+        is_glass = bool((getattr(self, 'current_theme', {}) or {}).get('is_glass', False))
+        is_light = bool((getattr(self, 'current_theme', {}) or {}).get('is_light', False))
+        tb_backend = str(self.cfg.get('taskbar_widget_backend', 'owned') or 'owned')
+        is_tb = bool(hasattr(self, '_taskbar_widget_active') and self._taskbar_widget_active())
+        is_embedded = is_tb and tb_backend == 'embed'
+        dragging = bool(getattr(self, '_is_dragging_window', False))
+        want_acrylic = is_glass and bool(self.cfg.get('enable_acrylic_blur', True)) and not is_embedded and not dragging
+        apply_win11_backdrop(hwnd, enable_acrylic=want_acrylic, is_light=is_light, rounded=True, is_embedded_child=is_embedded)
+    except Exception:
+        pass

@@ -263,19 +263,120 @@ class ClickSlider(QSlider):
             p.wheelEvent(e)
 
 class StripTitleLabel(QLabel):
-    """Paint elided text; keep original text for tooltip/accessibility/state."""
+    """Paint elided text or opt-in smooth marquee (0% CPU when disabled, paused, or fits)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._marquee_enabled = False
+        self._marquee_playing = False
+        self._marquee_offset = 0
+        self._marquee_pause_ticks = 54
+        self._marquee_last_text = None
+        self._marquee_timer = QTimer(self)
+        self._marquee_timer.setInterval(33)
+        self._marquee_timer.timeout.connect(self._marquee_step)
+
     def minimumSizeHint(self):
         return QSize(0, super().minimumSizeHint().height())
 
     def sizeHint(self):
         return QSize(0, super().sizeHint().height())
 
+    def setText(self, text):
+        s = str(text or '')
+        if s != self._marquee_last_text:
+            self._marquee_last_text = s
+            self._marquee_offset = 0
+            self._marquee_pause_ticks = 54
+        super().setText(s)
+        self._sync_marquee_timer()
+
+    def set_marquee_enabled(self, enabled: bool):
+        val = bool(enabled)
+        if val != self._marquee_enabled:
+            self._marquee_enabled = val
+            self._marquee_offset = 0
+            self._marquee_pause_ticks = 54
+            self._sync_marquee_timer()
+            self.update()
+
+    def set_marquee_playing(self, playing: bool):
+        val = bool(playing)
+        if val != self._marquee_playing:
+            self._marquee_playing = val
+            if not val:
+                self._marquee_offset = 0
+                self._marquee_pause_ticks = 54
+            self._sync_marquee_timer()
+            self.update()
+
+    def _marquee_overflows(self) -> bool:
+        txt = self.text()
+        if not txt or self.width() <= 0:
+            return False
+        return self.fontMetrics().horizontalAdvance(txt) > self.width() + 2
+
+    def _sync_marquee_timer(self):
+        should_run = (
+            self._marquee_enabled
+            and self._marquee_playing
+            and self.isVisible()
+            and self._marquee_overflows()
+        )
+        if should_run:
+            if not self._marquee_timer.isActive():
+                self._marquee_timer.start()
+        else:
+            if self._marquee_timer.isActive():
+                self._marquee_timer.stop()
+
+    def _marquee_step(self):
+        if not (self._marquee_enabled and self._marquee_playing and self.isVisible() and self._marquee_overflows()):
+            self._marquee_timer.stop()
+            self._marquee_offset = 0
+            self.update()
+            return
+        if self._marquee_pause_ticks > 0:
+            self._marquee_pause_ticks -= 1
+            return
+        txt = self.text()
+        gap = '   •   '
+        cycle = max(1, self.fontMetrics().horizontalAdvance(txt + gap))
+        self._marquee_offset = (self._marquee_offset + 1) % cycle
+        if self._marquee_offset == 0:
+            self._marquee_pause_ticks = 54
+        self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_marquee_timer()
+
+    def hideEvent(self, event):
+        if self._marquee_timer.isActive():
+            self._marquee_timer.stop()
+        super().hideEvent(event)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_marquee_timer()
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setFont(self.font())
         painter.setPen(self.palette().color(self.foregroundRole()))
-        elided = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, max(0, self.width()))
-        painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), elided)
+        avail = max(0, self.width())
+        txt = self.text()
+        if self._marquee_enabled and self._marquee_playing and self._marquee_overflows():
+            gap = '   •   '
+            full = txt + gap
+            cycle = max(1, self.fontMetrics().horizontalAdvance(full))
+            x = -int(self._marquee_offset)
+            h = self.height()
+            painter.drawText(x, 0, cycle + avail, h, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), full)
+            painter.drawText(x + cycle, 0, cycle + avail, h, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), full)
+        else:
+            elided = self.fontMetrics().elidedText(txt, Qt.TextElideMode.ElideRight, avail)
+            painter.drawText(self.rect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter), elided)
 
 class LyricsWindow(QWidget):
     def __init__(self, parent_player=None):

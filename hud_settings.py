@@ -949,8 +949,30 @@ class HudSettings:
         snap_chk=check('Размеры','Магнит к краям (без скрытия)','snap_to_edges',True,lambda v: (self._toggle_snap_to_edges(v), _set_row_active(forms['Размеры'],snap_spin,bool(v))))
         snap_spin=spin('Размеры','Сила магнита (px)','snap_distance_px',0,40,16)
         _set_row_active(forms['Размеры'],snap_spin,bool(snap_chk.isChecked()))
-        check('Размеры','Автоскрытие за край (Dock & Peek)','edge_dock_enabled',False,self._toggle_edge_dock)
-        check('Размеры','Режим Dynamic Pill (капсула сверху)','dynamic_pill_enabled',False,lambda v: (commit('dynamic_pill_enabled',bool(v)), __import__('hud_actions').sync_hud_polish(self)))
+        dock_chk=check('Размеры','Автоскрытие за край (Dock & Peek)','edge_dock_enabled',False,lambda v:(self._toggle_edge_dock(v), sync_dock_ui()))
+        dock_trig_cb=combo('Размеры','Способ раскрытия дока','edge_dock_trigger',[('При наведении мыши','hover'),('По клику на язычок','click'),('Оба (наведение + закрепление)','both')],'hover')
+        dock_peek_chk=check('Размеры','Показывать при смене трека','edge_dock_peek_on_track',True,lambda v:commit('edge_dock_peek_on_track',bool(v)))
+        pill_chk=check('Размеры','Режим Dynamic Pill (капсула сверху)','dynamic_pill_enabled',False,lambda v: (commit('dynamic_pill_enabled',bool(v)), __import__('hud_actions').sync_hud_polish(self), sync_dock_ui()))
+        def sync_dock_ui():
+            d_on=bool(dock_chk.isChecked())
+            p_on=bool(pill_chk.isChecked())
+            _set_row_active(forms['Размеры'],dock_trig_cb,d_on)
+            _set_row_active(forms['Размеры'],dock_peek_chk,d_on or p_on)
+        sync_dock_ui()
+        idle_cb=combo('Размеры','Автоскрытие при паузе / простое','idle_autohide_sec',[('Выключено',0),('15 сек',15),('30 сек',30),('60 сек',60),('2 мин',120),('5 мин',300)],0)
+        idle_cb.currentIndexChanged.connect(lambda _: __import__('hud_actions').sync_hud_polish(self))
+        if side_cb is not None:
+            from qt_compat.QtWidgets import QApplication as _QA
+            tb_mon_cb=QComboBox()
+            tb_mon_cb.addItem(self.ui('Авто'),'')
+            for _scr in _QA.screens():
+                _sn=_scr.name()
+                tb_mon_cb.addItem(_sn,_sn)
+            _cur_mon=str(self.cfg.get('taskbar_widget_monitor','') or '')
+            tb_mon_cb.setCurrentIndex(max(0,tb_mon_cb.findData(_cur_mon)))
+            tb_mon_cb.currentIndexChanged.connect(lambda _: self._set_taskbar_widget(self.cfg.get('taskbar_widget_side','left') if self._taskbar_widget_active() else 'left', tb_mon_cb.currentData() or None))
+            forms['Размеры'].addRow('Монитор панели задач',tb_mon_cb)
+            _set_row_active(forms['Размеры'],tb_mon_cb,self._taskbar_widget_active())
         check('Размеры','Умное скрытие от окон (Smart Dodge)','smart_dodge_enabled',False,lambda v: (commit('smart_dodge_enabled',bool(v)), __import__('hud_actions').sync_hud_polish(self)))
         check('Размеры','Заблокировать размер','lock_size',False,lambda v: self._toggle_lock_size(v))
         check('Размеры','Заблокировать положение','lock_position',False,lambda v: self._toggle_lock_position(v))
@@ -972,6 +994,13 @@ class HudSettings:
         check('Мышь','Обычное колесо — громкость','wheel_volume',True,self._toggle_wheel_volume)
         field('Источники','Путь к Feishin.exe','feishin_executable')
         field('Источники','MPV pipe (точное имя)', 'mpv_pipe',self._change_mpv_pipe_setting)
+        smtc_ign_edit=QLineEdit(', '.join(self.cfg.get('smtc_ignored_apps') or []))
+        smtc_ign_edit.setPlaceholderText('Discord, Telegram, WhatsApp')
+        smtc_ign_edit.editingFinished.connect(lambda: __import__('hud_actions').set_smtc_ignored_apps(self, [x.strip() for x in smtc_ign_edit.text().split(',') if x.strip()]))
+        forms['Источники'].addRow('Игнорируемые приложения SMTC', smtc_ign_edit)
+        btn_smtc_clr=QPushButton('Очистить чёрный список SMTC')
+        btn_smtc_clr.clicked.connect(lambda: (smtc_ign_edit.setText(''), __import__('hud_actions').set_smtc_ignored_apps(self, []), self._show_toast(self.ui('Список очищен'))))
+        forms['Источники'].addRow(btn_smtc_clr)
         field('Музыка','Navidrome URL','navidrome_url')
         field('Музыка','Navidrome пользователь','navidrome_user')
         def navidrome_password():
@@ -1026,6 +1055,21 @@ class HudSettings:
         dbl_cb.currentIndexChanged.connect(lambda _: sync_dbl_ui())
         sync_dbl_ui()
         bcm_cb=combo('Оформление','Рамка / цвет','border_color_mode',[('Адаптивный','adaptive'),('Фиксированный','fixed'),('Без рамки','none')],'adaptive')
+        auto_th_cb=check('Оформление','Авто-тема по Windows (светлая / тёмная)','auto_windows_theme',False,lambda v:(commit('auto_windows_theme',bool(v)),self.apply_theme(self.cfg.get('theme','tokyo_night')),sync_auto_theme_ui()))
+        dark_opts=[(ti['name'],tk) for tk,ti in THEMES.items() if not ti.get('is_light')]
+        light_opts=[(ti['name'],tk) for tk,ti in THEMES.items() if ti.get('is_light')]+[(ti['name'],tk) for tk,ti in THEMES.items() if not ti.get('is_light')]
+        auto_dark_cb=combo('Оформление','Тёмная тема (авто)','auto_theme_dark',dark_opts,'tokyo_night')
+        auto_light_cb=combo('Оформление','Светлая тема (авто)','auto_theme_light',light_opts,'fluent_light')
+        auto_dark_cb.currentIndexChanged.connect(lambda _: self.apply_theme(self.cfg.get('theme','tokyo_night')) if self.cfg.get('auto_windows_theme',False) else None)
+        auto_light_cb.currentIndexChanged.connect(lambda _: self.apply_theme(self.cfg.get('theme','tokyo_night')) if self.cfg.get('auto_windows_theme',False) else None)
+        def sync_auto_theme_ui():
+            a_on=bool(auto_th_cb.isChecked())
+            _set_row_active(forms['Оформление'],auto_dark_cb,a_on)
+            _set_row_active(forms['Оформление'],auto_light_cb,a_on)
+        sync_auto_theme_ui()
+        check('Оформление','Плавные анимации интерфейса','enable_animations',True,lambda v:commit('enable_animations',bool(v)))
+        check('Оформление','Системное размытие Acrylic (Win11)','enable_acrylic_blur',True,lambda v:(commit('enable_acrylic_blur',bool(v)),__import__('hud_actions').sync_effective_theme_state(self)))
+        check('Оформление','Бегущая строка длинного названия','enable_title_marquee',False,lambda v:(commit('enable_title_marquee',bool(v)),self._sync_state()))
         brm_cb=combo('Оформление','Скругление','border_radius_mode',[('По размеру','auto'),('Фиксированное','fixed')],'auto')
         br_spins={suffix:spin('Оформление','Скругление — '+title,'border_radius_'+suffix,0,32,10) for suffix,title in [('fixed','фиксированное'),('large','большое'),('medium','среднее'),('small','малое')]}
         bwm_cb=combo('Оформление','Толщина','border_width_mode',[('По режимам','auto'),('Общая','fixed')],'auto')
@@ -1070,6 +1114,7 @@ class HudSettings:
         forms['Мышь'].addRow('Средняя кнопка (короткий клик)',mid_cb)
         combo('Мышь','Правая кнопка по HUD','right_click_action',[('Меню настроек (стандарт)','menu'),('Следующий трек (меню: Shift+ПКМ / трей)','next')],'menu')
         combo('Мышь','Двойной клик по HUD','double_click_action',[('Пауза / воспроизведение','play_pause'),('Отключить / включить звук','mute'),('Следующий трек','next'),('Предыдущий трек','prev'),('Сменить источник','source'),('Выключено','off')],'play_pause')
+        combo('Мышь','Клик по обложке','cover_click_action',[('Открыть плеер','focus'),('Крупное превью','preview'),('Скрыть / показать обложку','toggle_cover'),('Выключено','off')],'focus')
         combo('Источники','Громкость Feishin','feishin_native_volume',[('MPV (совместимость)',False),('Авто: Feishin API → MPV',True)],True)
         spin('Источники','Порт Feishin Remote (localhost)','feishin_remote_port',1,65535,4333)
         def _cred_status_text():
@@ -1211,6 +1256,7 @@ class HudSettings:
         btn_reset_mixer=QPushButton('Сбросить скрытые приложения и устройства');btn_reset_mixer.clicked.connect(_reset_mixer_hidden);forms['Микшер'].addRow(btn_reset_mixer)
         osd_mode_cb=combo('Микшер','Поведение клавиш громкости','volume_osd_mode',[('Компактный Volume OSD','osd'),('Открывать микшер','mixer')],'osd')
         osd_step_sp=spin('Микшер','Шаг громкости клавиш (%)','volume_osd_step',1,10,2)
+        osd_ext_cb=check('Микшер','OSD при внешней громкости (Bluetooth / ЦАП)','osd_external_volume',True,lambda v:(commit('osd_external_volume',bool(v)),__import__('hud_actions').sync_volume_osd(self)))
         def _restore_win_osd():
             __import__('hud_actions').set_audio_mixer_mode(self,'hud')
             p=mixer_mode_cb.blockSignals(True); mixer_mode_cb.setCurrentIndex(max(0,mixer_mode_cb.findData('hud'))); mixer_mode_cb.blockSignals(p)
@@ -1321,7 +1367,7 @@ class HudSettings:
             on=mode!='off'
             rep=mode=='replace'
             for w in (mixer_preset_cb,mixer_opacity_sp,mixer_inactive_cb,mixer_meters_cb,btn_open_mixer,btn_reset_mixer_sizes,btn_reset_mixer):_set_row_active(forms['Микшер'],w,on)
-            for w in (osd_mode_cb,osd_step_sp,btn_restore_osd):_set_row_active(forms['Микшер'],w,rep)
+            for w in (osd_mode_cb,osd_step_sp,osd_ext_cb,btn_restore_osd):_set_row_active(forms['Микшер'],w,rep)
             _set_row_active(forms['Микшер'],duck_cb,on)
             _set_row_active(forms['Микшер'],duck_pct_sp,on and bool(duck_cb.isChecked()))
             if 'btn_visible_mixer' in button_checks:button_checks['btn_visible_mixer'].setEnabled(on)

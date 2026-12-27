@@ -772,6 +772,7 @@ class HudStateView:
         if hasattr(self, 'strip_title_lbl'):
             s_txt = f"{raw_title} — {raw_artist}" if raw_artist and raw_artist != raw_title else raw_title
             write_if_changed(self.strip_title_lbl, 'text', 'setText', s_txt)
+        __import__('hud_actions').notify_playback_view_state(self, raw_title if connected else '', bool(connected and not paused))
         if hasattr(self, 'card_title_lbl'):
             write_if_changed(self.card_title_lbl, 'text', 'setText', raw_title)
         if hasattr(self, 'card_artist_lbl'):
@@ -1158,6 +1159,7 @@ class HudStateView:
                 write_if_changed(self.strip_title_lbl, 'toolTip', 'setToolTip', self.strip_title_lbl.text())
                 self._sync_strip_artwork(app_icon)
                 self._set_strip_time("0:00 / 0:00")
+        __import__('hud_actions').notify_playback_view_state(self, raw_title if raw_title else '', bool(raw_title and not paused))
 
         # Update Tray dynamic status
         if hasattr(self, 'tray_icon') and self.tray_icon:

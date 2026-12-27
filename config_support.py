@@ -27,6 +27,7 @@ def normalize_config(raw, defaults):
     for k,lo,hi,d in [('wheel_volume_step',1,10,5),('wheel_opacity_step',1,10,5),('wheel_seek_step',1,60,5),('volume_osd_step',1,10,2),('auto_ducking_percent',10,85,50),('border_opacity',0,100,80),('feishin_remote_port',1,65535,4333),('remote_bot_max_volume',10,100,80),('taskbar_widget_width',64,1600,420),('taskbar_widget_offset_x',0,2400,0),('vol_badge_ms',400,5000,1500),('volume_osd_ms',400,5000,1800),('tooltip_delay_ms',0,1500,180),('pill_collapse_ms',300,5000,1200)]:num(k,lo,hi,d)
     num('feedback_ms',400,8000,2500)
     num('snap_distance_px',0,40,16)
+    num('idle_autohide_sec',0,600,0)
     num('mixer_opacity',.30,1.,.96,False)
     num('shortcuts_opacity',.30,1.,.96,False)
     cfg['shortcuts_opacity']=round(cfg['shortcuts_opacity'],2)
@@ -39,7 +40,7 @@ def normalize_config(raw, defaults):
         if isinstance(d,str) and not isinstance(cfg.get(k),str):cfg[k]=d
     for k in ('x','y'):
         v=cfg.get(k);cfg[k]=int(v) if valid_number(v) and abs(v)<100000 else None
-    for k,valid,d in [('window_layer_mode',('top','normal','desktop',None),None),('fullscreen_behavior',('keep','hide','follow_taskbar','click_through'),'keep'),('border_color_mode',('adaptive','fixed','none'),'adaptive'),('border_width_mode',('auto','fixed'),'auto'),('border_radius_mode',('auto','fixed'),'auto'),('double_click_mode',('off','larger','smaller','fixed','toggle'),'off'),('double_click_action',('play_pause','mute','next','prev','source','off'),'play_pause'),('media_source',('auto','feishin','smtc'),'auto'),('taskbar_widget_side',('off','left','right'),'off'),('taskbar_widget_backend',TASKBAR_BACKENDS,DEFAULT_TASKBAR_BACKEND),('taskbar_widget_width_mode',TASKBAR_WIDTH_MODES,'fill'),('taskbar_appbar_edge',APPBAR_EDGES,'bottom'),('mixer_preset',('flyout','console','gamebar','strip','compact'),'flyout'),('volume_osd_mode',('osd','mixer'),'osd'),('middle_click_action',('source','next','play_pause','mute','off'),'source'),('left_click_action',('off','prev','next','play_pause'),'off'),('right_click_action',('menu','next'),'menu')]:
+    for k,valid,d in [('window_layer_mode',('top','normal','desktop',None),None),('fullscreen_behavior',('keep','hide','follow_taskbar','click_through'),'keep'),('border_color_mode',('adaptive','fixed','none'),'adaptive'),('border_width_mode',('auto','fixed'),'auto'),('border_radius_mode',('auto','fixed'),'auto'),('double_click_mode',('off','larger','smaller','fixed','toggle'),'off'),('double_click_action',('play_pause','mute','next','prev','source','off'),'play_pause'),('media_source',('auto','feishin','smtc'),'auto'),('taskbar_widget_side',('off','left','right'),'off'),('taskbar_widget_backend',TASKBAR_BACKENDS,DEFAULT_TASKBAR_BACKEND),('taskbar_widget_width_mode',TASKBAR_WIDTH_MODES,'fill'),('taskbar_appbar_edge',APPBAR_EDGES,'bottom'),('mixer_preset',('flyout','console','gamebar','strip','compact'),'flyout'),('volume_osd_mode',('osd','mixer'),'osd'),('middle_click_action',('source','next','play_pause','mute','off'),'source'),('left_click_action',('off','prev','next','play_pause'),'off'),('right_click_action',('menu','next'),'menu'),('edge_dock_trigger',('hover','click','both'),'hover'),('edge_dock_saved_side',('','left','right','top'),''),('cover_click_action',('focus','preview','toggle_cover','off'),'focus')]:
         if cfg.get(k) not in valid:cfg[k]=d
     if isinstance(raw,dict) and 'middle_click_action' not in raw and raw.get('middle_click_source') is False:
         cfg['middle_click_action']='off'
@@ -65,7 +66,7 @@ def normalize_config(raw, defaults):
     for k,d in defaults.items():
         if isinstance(d,list) and not isinstance(cfg.get(k),list):cfg[k]=list(d)
         elif isinstance(d,dict) and not isinstance(cfg.get(k),dict):cfg[k]=dict(d)
-    for k in ('mixer_pinned_apps','mixer_hidden_apps','mixer_hidden_devices'):
+    for k in ('mixer_pinned_apps','mixer_hidden_apps','mixer_hidden_devices','smtc_ignored_apps'):
         if isinstance(cfg.get(k),list):
             cfg[k]=[x.strip() for x in cfg[k] if isinstance(x,str) and x.strip()]
     import re as _re
