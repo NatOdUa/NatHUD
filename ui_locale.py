@@ -319,6 +319,38 @@ Feishin: точная сессия недоступна|Feishin: exact session u
 Меню настроек (стандарт)|Settings menu (default)
 Следующий трек (меню: Shift+ПКМ / трей)|Next track (menu: Shift+RMB / tray)
 Меню и настройки (Shift+ПКМ)|Menu and settings (Shift+RMB)
+Загрузка трека…|Loading track…
+Подсказка клавиш (?)|Shortcuts cheatsheet (?)
+❓ Подсказка клавиш (?)|❓ Shortcuts cheatsheet (?)
+❓ Кнопка шпаргалки клавиш (?)|❓ Shortcuts cheatsheet button (?)
+Быстрый список актуальных жестов мыши и хоткеев|Quick list of active mouse gestures and hotkeys
+Шпаргалка клавиш и мыши (ПКМ: скрыть)|Keys & mouse cheatsheet (RMB: hide)
+Шпаргалка управления|Controls cheatsheet
+Настройки кнопок и мыши…|Buttons & mouse settings…
+Скрыть кнопку «?»|Hide "?" button
+Управление NatHUD|NatHUD Controls
+Мышь над HUD|Mouse over HUD
+Глобальные клавиши|Global hotkeys
+Колесо|Wheel
+Shift + Колесо|Shift + Wheel
+Ctrl + Колесо|Ctrl + Wheel
+Ctrl + Alt + Колесо|Ctrl + Alt + Wheel
+ЛКМ|LMB
+ПКМ|RMB
+Shift + ПКМ|Shift + RMB
+СКМ|MMB
+СКМ (удержать)|MMB (drag)
+Ctrl + ЛКМ / ПКМ|Ctrl + LMB / RMB
+Ctrl + СКМ|Ctrl + MMB
+Боковые кнопки|Side buttons
+Меню настроек|Settings menu
+Перенос HUD|Move HUD
+Пред. / След. трек|Prev / Next track
+Инвертировать Shift + колесо (перемотка)|Invert Shift + wheel (seek)
+сек|s
+Трей|Tray
+Прозрачность|Opacity
+Сменить источник|Switch source
 Тайминги и всплывающие подсказки|Timings and popups
 Сообщения и тосты (мс)|Messages and toasts (ms)
 Плашка громкости у HUD (мс)|HUD volume badge (ms)

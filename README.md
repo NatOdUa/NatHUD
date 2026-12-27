@@ -71,7 +71,7 @@ Keep `nathud-nmh.exe` and `browser_extension/` (`v1.0.0`) next to NatHUD (includ
 - **Verified Playback Readback:** Seek and volume commands confirm actual player position/volume readback instead of emitting blind UI guesses.
 - **Universal Player Support:** Works out of the box with Windows SMTC (Spotify, Deezer, VLC, browsers, etc.), adds native Browser Bridge (`v1.0.0`), 1-click **VLC** HTTP setup, optional **Feishin + MPV** Remote/IPC control, and LAN **Chromecast / DLNA / Kodi / Android TV**.
 - **Smart App Triggers & Autostart:** Automatically show/hide the HUD when games or players launch, plus built-in Windows startup (`--tray`).
-- **Full 12-Language UI:** EN, RU, UK, DE, ES, FR, PL, PT, TR, ZH, JA, KO (853 exact keys + 31 dynamic prefixes audited per locale, zero horizontal scrollbars in Settings).
+- **Full 12-Language UI:** EN, RU, UK, DE, ES, FR, PL, PT, TR, ZH, JA, KO (885 exact keys + 31 dynamic prefixes audited per locale, zero horizontal scrollbars in Settings).
 - **100% Free & Private:** MIT-licensed source built on `PySide6` (`LGPL-3.0-only`, see [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt)), zero telemetry, zero external servers, and secure credential storage (**Windows Credential Manager** + **DPAPI**).
 
 ---
@@ -105,13 +105,13 @@ Keep `nathud-nmh.exe` and `browser_extension/` (`v1.0.0`) next to NatHUD (includ
 ## Installation
 
 ### Option 1 — Windows Installer *(Recommended)*
-1. Download **`NatHUD_Setup_v2.31.5.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
+1. Download **`NatHUD_Setup_v2.31.6.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
 2. Run the installer (user-scope, no admin required).
 3. Choose optional **Desktop shortcut** and **Launch at Windows startup**.
 4. The `browser_extension/` folder and `nathud-nmh.exe` are placed right in `%LOCALAPPDATA%\Programs\NatHUD\`.
 
 ### Option 2 — Portable ZIP *(Zero Installation)*
-1. Download **`NatHUD-v2.31.5-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
+1. Download **`NatHUD-v2.31.6-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
 2. Run **`START_NATHUD.cmd`** (uses `%APPDATA%\NatHUD\config.json`, or portable `config.json` beside `NatHUD.exe`).
 
 ### Option 3 — Package Managers *(Manifests Included)*
@@ -180,7 +180,7 @@ python tools/check_recovery_source.py --require-all
 python -m unittest discover -s tests -p "test_*.py" -v
 
 # Build standalone EXEs, portable ZIP, extension ZIP, installer & SHA256SUMS.txt
-powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.5
+powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.6
 ```
 
 See [docs/PLAYERS_SETUP.md](docs/PLAYERS_SETUP.md), [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).

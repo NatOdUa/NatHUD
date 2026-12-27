@@ -40,13 +40,13 @@ def strip_cover_size(width, height, cfg=None):
     inner_h = h - 2 * (resize_margin(w, h) + 1)
     return min(56, max(28, inner_h - 2))
 
-def strip_time_width(width, height, measured, show_source=True, reserved_w=0):
+def strip_time_width(width, height, measured, show_source=True, reserved_w=0, extra_btns=0):
     """Budget numeric text against the first row, leaving at least 8 px for title.
     measured is QFontMetrics.horizontalAdvance in logical pixels, not character count.
     Keep a small conservative reserve for card border and rounding.
     """
     b = strip_budget(width, height)
-    extras = int(bool(show_source and b.show_source)) + 2*int(b.show_utilities)
+    extras = int(bool(show_source and b.show_source)) + 2*int(b.show_utilities) + int(extra_btns)
     available = (int(width) - 2*(resize_margin(width,height)+1+b.margin)
                  - int(reserved_w) - extras*b.top_h - (extras+1)*b.gap - 8)
     return max(1, min(available, max(48,int(width)//3,int(measured)+2)))

@@ -72,6 +72,7 @@ a = Analysis(
         'hud_action_popover',
         'hud_actions',
         'hud_context_menu',
+        'hud_shortcuts_popup',
         'hud_extras',
         'hud_polish',
         'mixer_backend',

@@ -117,6 +117,23 @@ class HudLayouts:
         self.card_mixer_btn.customContextMenuRequested.connect(lambda p: __import__('hud_actions').show_mixer_button_menu(self, self.card_mixer_btn.mapToGlobal(p)))
         top_bar.addWidget(self.card_mixer_btn)
 
+        self.card_help_btn = QPushButton("?")
+        self.card_help_btn.setFixedSize(18, 18)
+        self._set_ui_tooltip(self.card_help_btn, "Шпаргалка клавиш и мыши (ПКМ: скрыть)")
+        self.card_help_btn.setStyleSheet("""
+            QPushButton {
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 4px; color: #a9b1d6; font-size: 10px; font-weight: bold;
+            }
+            QPushButton:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+        """)
+        self.card_help_btn.clicked.connect(lambda: __import__('hud_actions').toggle_shortcuts_popup(self, self.card_help_btn))
+        self.card_help_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.card_help_btn.customContextMenuRequested.connect(lambda p: __import__('hud_actions').show_help_button_menu(self, self.card_help_btn.mapToGlobal(p)))
+        self.card_help_btn.setVisible(bool(self.cfg.get('btn_visible_help', True)))
+        top_bar.addWidget(self.card_help_btn)
+
         self.card_menu_btn = QPushButton("⚙")
         self.card_menu_btn.setFixedSize(18, 18)
         self._set_ui_tooltip(self.card_menu_btn, "Меню и настройки (Shift+ПКМ)")
@@ -414,6 +431,16 @@ class HudLayouts:
         self.strip_time_lbl.mouseReleaseEvent = self.mouseReleaseEvent
         r1.addWidget(self.strip_time_lbl)
 
+        self.strip_help_btn = QPushButton("?")
+        self.strip_help_btn.setProperty("class", "TitleBtn")
+        self.strip_help_btn.setFixedSize(14, 14)
+        self._set_ui_tooltip(self.strip_help_btn, "Шпаргалка клавиш и мыши (ПКМ: скрыть)")
+        self.strip_help_btn.clicked.connect(lambda: __import__('hud_actions').toggle_shortcuts_popup(self, self.strip_help_btn))
+        self.strip_help_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.strip_help_btn.customContextMenuRequested.connect(lambda p: __import__('hud_actions').show_help_button_menu(self, self.strip_help_btn.mapToGlobal(p)))
+        self.strip_help_btn.setVisible(bool(self.cfg.get('btn_visible_help', True)))
+        r1.addWidget(self.strip_help_btn)
+
         self.strip_menu_btn = QPushButton("⚙")
         self.strip_menu_btn.setProperty("class", "TitleBtn")
         self.strip_menu_btn.setFixedSize(14, 14)
@@ -550,7 +577,11 @@ class HudLayouts:
         font.setPixelSize(b.font_px)
         fm = QFontMetrics(font)
         source = (cover_sz == 0) and b.show_source and self.cfg.get('btn_visible_source', True)
-        width = strip_time_width(w, h, fm.horizontalAdvance(self._strip_full_time), source, reserved_w=reserved_w)
+        in_tb_widget = bool(getattr(self, '_taskbar_widget_active', lambda: False)())
+        show_help = bool(self.cfg.get('btn_visible_help', True)) and w >= 210
+        show_menu = (self.cfg.get('right_click_action', 'menu') == 'next') and w >= 110
+        extra_btns = int(show_help) + int(show_menu) - (2 if (in_tb_widget and b.show_utilities) else 0)
+        width = strip_time_width(w, h, fm.horizontalAdvance(self._strip_full_time), source, reserved_w=reserved_w, extra_btns=extra_btns)
         # Only the numeric label may shrink in pathological durations; preserve full tooltip.
         for px in range(b.font_px, 6, -1):
             font.setPixelSize(px)
@@ -586,6 +617,7 @@ class HudLayouts:
         lcfg['btn_visible_lyrics'] = bool(lcfg.get('btn_visible_lyrics', True) and lyrics_ok)
         lcfg['btn_visible_ab'] = bool(lcfg.get('btn_visible_ab', True) and ab_ok)
         lcfg['btn_visible_mixer'] = bool(lcfg.get('audio_mixer_enabled', False) and lcfg.get('btn_visible_mixer', True))
+        lcfg['btn_visible_help'] = bool(lcfg.get('btn_visible_help', True))
         return lcfg
 
     def _update_strip_responsive_layout(self, w, h):
@@ -629,6 +661,9 @@ class HudLayouts:
         self.strip_icon_lbl.setFixedSize(budget.top_h, budget.top_h)
         self.strip_icon_lbl.setVisible(cover_sz == 0 and budget.show_source and self.cfg.get('btn_visible_source', True))
         self.strip_time_lbl.setVisible(budget.show_time)
+        show_help_btn = bool(self.cfg.get('btn_visible_help', True)) and w >= 210
+        self.strip_help_btn.setVisible(show_help_btn)
+        self.strip_help_btn.setFixedSize(budget.top_h, budget.top_h)
         show_rmb_menu_btn = (self.cfg.get('right_click_action', 'menu') == 'next') and w >= 110
         self.strip_menu_btn.setVisible(show_rmb_menu_btn)
         self.strip_menu_btn.setFixedSize(budget.top_h, budget.top_h)
@@ -677,11 +712,16 @@ class HudLayouts:
         self.card_title_lbl.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         self.card_artist_lbl.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         self.card_lyric_preview.setFixedHeight(22)
-        badge_w = min(112 if w >= 235 else 92, max(64, QFontMetrics(self.card_src_badge.font()).horizontalAdvance(self.card_src_badge.text()) + 18))
+        badge_w = min(84 if w >= 235 else 72, max(54, QFontMetrics(self.card_src_badge.font()).horizontalAdvance(self.card_src_badge.text()) + 14))
         self.card_src_badge.setFixedSize(badge_w, 18)
-        self.card_menu_btn.setVisible(self.cfg.get('right_click_action', 'menu') == 'next' and w >= 180)
-        self.card_pin_btn.setVisible(w>=220)
-        self.card_cube_btn.setVisible(w>=235)
+        show_card_help = bool(self.cfg.get('btn_visible_help', True)) and w >= 180
+        show_card_menu = self.cfg.get('right_click_action', 'menu') == 'next' and w >= 220
+        show_card_pin = w >= 220
+        show_card_cube = w >= 235
+        self.card_help_btn.setVisible(show_card_help)
+        self.card_menu_btn.setVisible(show_card_menu)
+        self.card_pin_btn.setVisible(show_card_pin)
+        self.card_cube_btn.setVisible(show_card_cube)
         # 2. Lyrics visibility
         if hasattr(self, 'card_lyric_preview'):
             self.card_lyric_preview.setVisible(h >= 360 and w >= 210)
@@ -839,6 +879,7 @@ class HudLayouts:
             if hasattr(self, 'next_btn'): self.next_btn.setFixedSize(24, 22)
 
         # The entire header and control row reserve space for the essentials.
+        self.wide_help_btn.setVisible(bool(self.cfg.get('btn_visible_help', True)) and w >= 200)
         self.wide_menu_btn.setVisible(self.cfg.get('right_click_action', 'menu') == 'next' and w >= 160)
         for name in ('pin_btn','cube_btn','wide_cls_btn'):
             getattr(self,name).setVisible(w>=160)
@@ -958,6 +999,16 @@ class HudLayouts:
         self.meta_lbl.mouseReleaseEvent = self.mouseReleaseEvent
         self.meta_lbl.mouseDoubleClickEvent = self.mouseDoubleClickEvent
         header.addWidget(self.meta_lbl)
+
+        self.wide_help_btn = QPushButton("?")
+        self.wide_help_btn.setProperty("class", "TitleBtn")
+        self.wide_help_btn.setFixedSize(16, 16)
+        self._set_ui_tooltip(self.wide_help_btn, "Шпаргалка клавиш и мыши (ПКМ: скрыть)")
+        self.wide_help_btn.clicked.connect(lambda: __import__('hud_actions').toggle_shortcuts_popup(self, self.wide_help_btn))
+        self.wide_help_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.wide_help_btn.customContextMenuRequested.connect(lambda p: __import__('hud_actions').show_help_button_menu(self, self.wide_help_btn.mapToGlobal(p)))
+        self.wide_help_btn.setVisible(bool(self.cfg.get('btn_visible_help', True)))
+        header.addWidget(self.wide_help_btn)
 
         self.wide_menu_btn = QPushButton("⚙")
         self.wide_menu_btn.setProperty("class", "TitleBtn")

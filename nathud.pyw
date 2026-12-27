@@ -77,7 +77,7 @@ from taskbar_backends import (
     TaskbarBackendController, TASKBAR_BACKENDS, TASKBAR_WIDTH_MODES, APPBAR_EDGES, DEFAULT_TASKBAR_BACKEND, clamp_taskbar_sizing_rect, compute_taskbar_offset_x, handle_taskbar_middle_drag, finish_taskbar_middle_drag,
 )
 from desktop_mode import DesktopPolicy, WindowsDesktop, mode_from_config, MODES, recover_position, snap_position, dock_side, dock_position, can_hide_at_edge, clamp_position
-from mpv_support import ReplyReader, BatchReplyReader, select_pipe, collect_snapshot, collect_batch_snapshot, SnapshotPoller, MAX_IPC_BYTES
+from mpv_support import ReplyReader, BatchReplyReader, select_pipe, collect_snapshot, collect_batch_snapshot, sanitize_mpv_title, SnapshotPoller, MAX_IPC_BYTES
 from network_remote_manager import NetworkRemoteManager
 from network_media.models import Capability, Command, ConnectionState, PlaybackState, DeviceInfo
 from qt_compat.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout,
@@ -326,10 +326,10 @@ DEFAULT_CONFIG = {
     "feedback_ms": 2500, "vol_badge_ms": 1500, "volume_osd_ms": 1800, "tooltip_delay_ms": 180, "pill_collapse_ms": 1200, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
     "double_click_mode": "off", "double_click_preset": [340,95], "double_click_alternate": [68,54],
     "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "left_click_action": "off", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
-    "shift_wheel_seek": True, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
+    "shift_wheel_seek": True, "invert_wheel_seek": False, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
     "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,
-    "btn_visible_speed": True, "btn_visible_vol": True, "btn_visible_cover": True, "btn_visible_source": True,
+    "btn_visible_speed": True, "btn_visible_vol": True, "btn_visible_cover": True, "btn_visible_source": True, "btn_visible_help": True,
     "audio_mixer_enabled": True, "btn_visible_mixer": True, "mixer_preset": "flyout", "mixer_opacity": 0.96, "mixer_sizes": {},
     "mixer_show_inactive": False, "mixer_show_meters": True, "mixer_pinned_apps": [], "mixer_hidden_apps": [], "mixer_hidden_devices": [], "mixer_detached_pos": None,
     "replace_volume_osd": False, "volume_osd_mode": "osd", "volume_osd_step": 2, "mixer_tray_icon": False, "dynamic_pill_enabled": False, "smart_dodge_enabled": False, "mixer_audio_profiles": {}, "auto_ducking_enabled": False, "auto_ducking_percent": 50,
@@ -2541,7 +2541,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
 
     def wheelEvent(self, e):
-        delta=e.angleDelta().y(); pixels=e.pixelDelta().y()
+        delta=e.angleDelta().y() or e.angleDelta().x(); pixels=e.pixelDelta().y() or e.pixelDelta().x()
         modifiers=e.modifiers()
         action=wheel_action(delta or pixels, bool(modifiers & Qt.KeyboardModifier.ControlModifier),
                             bool(modifiers & Qt.KeyboardModifier.AltModifier), bool(modifiers & Qt.KeyboardModifier.ShiftModifier),
@@ -2561,7 +2561,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._step_volume(max(-100,min(100,step*ticks)))
             elif action=='seek':
                 step = max(1, min(60, int(self.cfg.get('wheel_seek_step', 5))))
-                self._step_seek(step*ticks)
+                self._step_seek(step*ticks*(1 if self.cfg.get('invert_wheel_seek', False) else -1))
         e.accept()
 
     def _show_toast(self,text,duration_ms=None):
@@ -3582,7 +3582,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 track=key(('mpv-entry',target[1],entry_id))
             else:
                 track=key(target[2])
-            meta=state.get('metadata') or {};title=str(meta.get('title') or state.get('media-title') or '')[:512] if isinstance(meta,dict) else ''
+            meta=state.get('metadata') or {};title=sanitize_mpv_title(meta, state.get('media-title'), state.get('path'))[:512] if isinstance(meta,dict) else ''
             return scoped(Snapshot(0,'feishin','session:'+key((target[1],target[3],self.remote_mgr.router.generation)),track,frozenset(caps),title,pos,dur,vol))
         state=self.smtc.get_state();caps=set();pos=num(state.get('position'),604800);dur=num(state.get('duration'),604800)
         if sum(x.get('app_id')==target[1] for x in self.smtc.get_available_sessions())!=1:return scoped(None)

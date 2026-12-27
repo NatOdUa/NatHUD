@@ -397,6 +397,7 @@ class HudSettings:
             ("btn_visible_vol", "🔊 Ползунок звука (Volume)"),
             ("btn_visible_source", "🎵 Бейдж источника (Feishin/Web)"),
             ("btn_visible_cover", "🖼 Обложка трека"),
+            ("btn_visible_help", "❓ Подсказка клавиш (?)"),
             # Corner overlays intentionally removed: use context menu to avoid overlaps.
         ]
         if self.cfg.get('audio_mixer_enabled', False):
@@ -739,7 +740,7 @@ class HudSettings:
         menu.exec(event.globalPos()); menu.deleteLater()
 
 
-    def _open_organized_settings(self):
+    def _open_organized_settings(self, initial_tab=None):
         dlg=QDialog(self); dlg.setWindowTitle('NatHUD — настройки'); dlg.resize(840,560)
         dlg.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint,True)
         dlg.setStyleSheet('''QDialog,QScrollArea,QScrollArea>QWidget>QWidget {background:#151925;color:#dce3f5;} QLabel,QCheckBox{color:#dce3f5;} QTabWidget::pane{border:1px solid #394257;} QTabBar::tab{background:#242938;color:#b8c6e4;padding:7px 9px;} QTabBar::tab:selected{background:#3b5277;color:white;} QPushButton,QToolButton,QComboBox,QLineEdit,QSpinBox,QDoubleSpinBox{background:#252c3c;color:#e1e7fa;border:1px solid #414b63;border-radius:4px;padding:5px;} QPushButton:hover,QToolButton:hover{background:#34405a;} QComboBox QAbstractItemView{background:#252c3c;color:#e1e7fa;selection-background-color:#3c577d;}''')
@@ -768,7 +769,7 @@ class HudSettings:
             for i,tab_name in enumerate(forms):
                 if q:
                     continue
-                vis=show_all or tab_name in CORE_TABS or _tab_has_active_feature(tab_name)
+                vis=show_all or tab_name in CORE_TABS or tab_name==forced_tab or _tab_has_active_feature(tab_name)
                 nav.item(i).setHidden(not vis)
                 tabs.setTabEnabled(i,True)
             if not q and nav.item(tabs.currentIndex()).isHidden():
@@ -780,6 +781,7 @@ class HudSettings:
         forms={}
         for name in ('Общие','Размеры','Оформление','Кнопки','Источники','Микшер','Музыка','Мышь','Хоткеи','Устройства','Telegram','Плагины','Дополнительно'):
             scroll=QScrollArea(); scroll.setWidgetResizable(True); page=QWidget(); form=QFormLayout(page); form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows); scroll.setWidget(page); tabs.addTab(scroll,name); forms[name]=form;nav.addItem(name)
+        forced_tab=initial_tab if isinstance(initial_tab,str) and initial_tab in forms else None
         language_select=QComboBox()
         for code,name in LANGUAGES:language_select.addItem(name,code)
         language_select.setCurrentIndex(language_select.findData(self.current_lang))
@@ -1058,6 +1060,7 @@ class HudSettings:
         for label,key,lo,hi,default in [('Громкость, %','wheel_volume_step',1,10,5),('Прозрачность, %','wheel_opacity_step',1,10,5),('Перемотка, сек','wheel_seek_step',1,60,5)]: spin('Мышь',label,key,lo,hi,default)
         for label,key in [('Ctrl + ЛКМ/ПКМ — предыдущий/следующий','ctrl_mouse_nav'),('Боковые кнопки мыши — пред./след. трек','mouse_xbtn_nav'),('Ctrl + колесо — прозрачность','ctrl_wheel_opacity'),('Shift + колесо — перемотка','shift_wheel_seek'),('Ctrl + Alt + колесо — источник','ctrl_alt_wheel_source'),('Среднее нажатие + движение — перенос','middle_drag_move'),('Ctrl + среднее нажатие — mute','ctrl_middle_mute')]:
             cb=QCheckBox(); cb.setChecked(bool(self.cfg.get(key,True))); cb.toggled.connect(lambda checked,k=key:commit(k,checked)); forms['Мышь'].addRow(label,cb)
+        inv_seek_cb=QCheckBox(); inv_seek_cb.setChecked(bool(self.cfg.get('invert_wheel_seek',False))); inv_seek_cb.toggled.connect(lambda checked:commit('invert_wheel_seek',checked)); forms['Мышь'].addRow('Инвертировать Shift + колесо (перемотка)',inv_seek_cb)
         combo('Мышь','Левая кнопка по HUD (короткий клик)','left_click_action',[('Стандарт (перенос окна)','off'),('Предыдущий трек','prev'),('Следующий трек','next'),('Пауза / воспроизведение','play_pause')],'off')
         mid_cb=QComboBox()
         for _ml,_mv in [('Следующий источник','source'),('Следующий трек','next'),('Пауза / воспроизведение','play_pause'),('Отключить / включить звук','mute'),('Выключено','off')]: mid_cb.addItem(_ml,_mv)
@@ -1310,7 +1313,7 @@ class HudSettings:
         refresh_plugins_ui()
         # Direct settings for frequently accessed controls. Basic transport controls remain mandatory.
         button_checks={}
-        for label,key in [('Повтор','btn_visible_repeat'),('Повтор A–B','btn_visible_ab'),('Избранное','btn_visible_star'),('Текст песни','btn_visible_lyrics'),('Скорость','btn_visible_speed'),('Громкость','btn_visible_vol'),('Микшер громкости','btn_visible_mixer'),('Источник','btn_visible_source'),('Обложка','btn_visible_cover')]:
+        for label,key in [('Повтор','btn_visible_repeat'),('Повтор A–B','btn_visible_ab'),('Избранное','btn_visible_star'),('Текст песни','btn_visible_lyrics'),('Скорость','btn_visible_speed'),('Громкость','btn_visible_vol'),('Микшер громкости','btn_visible_mixer'),('Источник','btn_visible_source'),('Обложка','btn_visible_cover'),('Подсказка клавиш (?)','btn_visible_help')]:
             button_checks[key]=check('Кнопки',label,key,True,lambda v,k=key:self._toggle_button_visible(k,v))
         def sync_mixer_ui():
             mode=__import__('hud_actions').get_audio_mixer_mode(self.cfg)
@@ -1500,6 +1503,11 @@ class HudSettings:
             filter_rows(search.text())
         self._language_settings_refresh=translate_settings
         translate_settings()
+        if forced_tab is not None:
+            _ft_idx=list(forms).index(forced_tab)
+            nav.item(_ft_idx).setHidden(False)
+            tabs.setCurrentIndex(_ft_idx)
+            nav.setCurrentRow(_ft_idx)
         try:dlg.exec()
         finally:
             self._language_settings_refresh=None

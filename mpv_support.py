@@ -1,7 +1,44 @@
 """Transport-independent bounded MPV status collection (no Qt/Win32 imports)."""
 import json
+import os
 import time
 from music_support import SingleFlight
+
+_STREAM_ENDPOINT_NAMES = frozenset((
+    'stream', 'stream.view', 'download', 'download.view',
+    'transcode', 'play', 'audio', 'hls', 'index',
+))
+_STREAM_QUERY_MARKERS = ('id=', 'u=', 't=', 's=', 'v=', 'c=', 'token=', 'apikey=', 'key=')
+
+
+def sanitize_mpv_title(meta, media_title, path='') -> str:
+    """Return a clean track title and never leak raw Subsonic/HTTP stream URLs or tokens."""
+    if isinstance(meta, dict):
+        t = meta.get('title') or meta.get('Title')
+        if isinstance(t, str) and t.strip():
+            return t.strip()
+    mt = str(media_title or '').strip()
+    if mt:
+        mtl = mt.lower()
+        reject = mtl.startswith(('http://', 'https://')) or mtl in _STREAM_ENDPOINT_NAMES
+        if not reject and '?' in mt:
+            before_q, query = mt.split('?', 1)
+            base_q = os.path.basename(before_q).lower()
+            ql = query.lower()
+            if base_q in _STREAM_ENDPOINT_NAMES or any(m in ql for m in _STREAM_QUERY_MARKERS):
+                reject = True
+        if not reject:
+            return mt
+    raw_path = str(path or '').strip()
+    if raw_path:
+        base = os.path.basename(raw_path.split('?', 1)[0])
+        stem = os.path.splitext(base)[0]
+        if raw_path.lower().startswith(('http://', 'https://')) and (
+            base.lower() in _STREAM_ENDPOINT_NAMES or stem.lower() in _STREAM_ENDPOINT_NAMES
+        ):
+            return ''
+        return stem
+    return ''
 
 MAX_IPC_BYTES = 256 * 1024
 PROPERTIES = ('metadata', 'media-title', 'pause', 'time-pos', 'duration',

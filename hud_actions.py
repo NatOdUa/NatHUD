@@ -71,7 +71,9 @@ def show_sessions_menu(self, global_pos=None):
     header_act.setEnabled(False)
     menu.addAction(header_act)
     menu.addSeparator()
-    f_title = self._mpv_poller.current().get('media-title') or 'Navidrome'
+    from mpv_support import sanitize_mpv_title
+    _cur_mpv = self._mpv_poller.current()
+    f_title = sanitize_mpv_title(_cur_mpv.get('metadata'), _cur_mpv.get('media-title'), _cur_mpv.get('path')) or 'Navidrome'
     act_f = QAction(f"🎵 Feishin ({f_title[:28]})", self)
     act_f.setCheckable(True)
     act_f.setChecked(not self.remote_mgr.is_remote_active and getattr(self, '_active_source', 'feishin') == 'feishin')
@@ -873,6 +875,36 @@ def open_hud_menu_from_button(self, btn):
     menu = __import__('hud_context_menu').build_hud_context_menu(self, support_cb=self._open_support_dialog)
     pos = btn.mapToGlobal(QPoint(0, btn.height()))
     menu.exec(pos)
+    menu.deleteLater()
+
+
+def toggle_shortcuts_popup(self, anchor_btn=None):
+    import time
+    pop = getattr(self, '_shortcuts_popup', None)
+    if pop is not None and pop.isVisible():
+        pop.hide()
+        return
+    if pop is not None and (time.monotonic() - getattr(pop, '_last_deactivated_at', 0.0)) < 0.25:
+        return
+    if pop is None:
+        pop = __import__('hud_shortcuts_popup').build_shortcuts_popup(self)
+        self._shortcuts_popup = pop
+    pop.show_near(anchor_btn)
+
+
+def show_help_button_menu(self, global_pos):
+    from qt_compat.QtWidgets import QMenu
+    from hud_theme import get_menu_stylesheet
+    tr = self.ui if hasattr(self, 'ui') else (lambda s: s)
+    menu = QMenu(self)
+    menu.setStyleSheet(get_menu_stylesheet(getattr(self, 'current_theme', {})))
+    menu.addAction(tr('Шпаргалка управления'), lambda: toggle_shortcuts_popup(self))
+    if hasattr(self, '_open_organized_settings'):
+        menu.addAction(tr('Настройки кнопок и мыши…'), lambda: self._open_organized_settings('Мышь'))
+    menu.addSeparator()
+    if hasattr(self, '_toggle_button_visible'):
+        menu.addAction(tr('Скрыть кнопку «?»'), lambda: self._toggle_button_visible('btn_visible_help', False))
+    menu.exec(global_pos)
     menu.deleteLater()
 
 

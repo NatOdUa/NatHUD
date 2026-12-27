@@ -15,6 +15,7 @@ from hud_geometry import status_ms
 from recovery_state import slider_update, write_if_changed
 from local_transport import finite
 from ui_locale import localize_property
+from mpv_support import sanitize_mpv_title
 from music_support import NavidromeClient, artwork_identity, lyrics_key, trusted_song_id
 from feishin_navigation import matches_app
 from artwork_support import browser_artwork_key, fetch_youtube_thumbnail, generic_browser_artwork, matches_local_track, fetch_local_smtc_art, fetch_feishin_remote_art
@@ -784,14 +785,7 @@ class HudStateView:
         mpv_state = self._mpv_poller.tick()
         f_meta = mpv_state.get('metadata') or {}
         if not isinstance(f_meta,dict): f_meta={}
-        f_title = (f_meta.get('title') or
-                   f_meta.get('Title') or
-                   mpv_state.get('media-title') or '')
-        if not f_title:
-            f_path = mpv_state.get('path') or ''
-            if f_path:
-                f_name = os.path.basename(f_path.split('?')[0])
-                f_title = os.path.splitext(f_name)[0]
+        f_title = sanitize_mpv_title(f_meta, mpv_state.get('media-title'), mpv_state.get('path'))
 
         f_artist = (f_meta.get('artist') or
                     f_meta.get('Artist') or
@@ -1023,11 +1017,12 @@ class HudStateView:
                 tray_text += f" ({raw_album})"
         else:
             idle_src = "Feishin" if mode == 'feishin' else ("SMTC" if mode == 'smtc' else "Авто")
-            wide_title_html = self.ui("Ожидание ({source})...").format(source=idle_src)
+            loading_track = (src == 'feishin' and mpv_live)
+            wide_title_html = self.ui("Загрузка трека…") if loading_track else self.ui("Ожидание ({source})...").format(source=idle_src)
             wide_sub_html = ""
-            cube_html = f"{app_icon} {app_display_name}"
-            full_tooltip = self.ui("Ожидание воспроизведения ({source})...").format(source=idle_src)
-            tray_text = self.ui("Ожидание ({source})").format(source=idle_src)
+            cube_html = self.ui("Загрузка трека…") if loading_track else f"{app_icon} {app_display_name}"
+            full_tooltip = self.ui("Загрузка трека…") if loading_track else self.ui("Ожидание воспроизведения ({source})...").format(source=idle_src)
+            tray_text = self.ui("Загрузка трека…") if loading_track else self.ui("Ожидание ({source})").format(source=idle_src)
 
         if self.meta_lbl.text() != wide_title_html:
             write_if_changed(self.meta_lbl, 'text', 'setText', wide_title_html)
@@ -1040,7 +1035,7 @@ class HudStateView:
             write_if_changed(self.cube_meta_lbl, 'toolTip', 'setToolTip', full_tooltip)
         if hasattr(self, 'card_title_lbl'):
             card_idle = "Feishin" if mode == 'feishin' else ("SMTC" if mode == 'smtc' else "Авто")
-            card_title = raw_title if raw_title else self.ui("Ожидание ({source})...").format(source=card_idle)
+            card_title = raw_title if raw_title else (self.ui("Загрузка трека…") if (src == 'feishin' and mpv_live) else self.ui("Ожидание ({source})...").format(source=card_idle))
             if self.card_title_lbl.text() != card_title:
                 write_if_changed(self.card_title_lbl, 'text', 'setText', card_title)
         if hasattr(self, 'card_artist_lbl'):
@@ -1068,7 +1063,7 @@ class HudStateView:
                 t_d = fmt_time(dur) if dur else "--:--"
                 self._set_strip_time(f"{t_c} / {t_d}")
             else:
-                write_if_changed(self.strip_title_lbl, 'text', 'setText', self.ui("Ожидание ({source})...").format(source=app_display_name))
+                write_if_changed(self.strip_title_lbl, 'text', 'setText', self.ui("Загрузка трека…") if (src == 'feishin' and mpv_live) else self.ui("Ожидание ({source})...").format(source=app_display_name))
                 write_if_changed(self.strip_title_lbl, 'toolTip', 'setToolTip', self.strip_title_lbl.text())
                 self._sync_strip_artwork(app_icon)
                 self._set_strip_time("0:00 / 0:00")

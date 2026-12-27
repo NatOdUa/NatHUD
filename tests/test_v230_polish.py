@@ -467,7 +467,7 @@ class TestV230MouseAndTimings(unittest.TestCase):
         w.resize(340, 95)
         w._update_strip_responsive_layout(340, 48)
         w._update_responsive_layout(340, 95)
-        w._update_card_responsive_layout(210, 350)
+        w._update_card_responsive_layout(240, 440)
         self.assertTrue(w.strip_menu_btn.isHidden())
         self.assertTrue(w.wide_menu_btn.isHidden())
         self.assertTrue(w.card_menu_btn.isHidden())
@@ -475,7 +475,7 @@ class TestV230MouseAndTimings(unittest.TestCase):
         w.cfg['right_click_action'] = 'next'
         w._update_strip_responsive_layout(340, 48)
         w._update_responsive_layout(340, 95)
-        w._update_card_responsive_layout(210, 350)
+        w._update_card_responsive_layout(240, 440)
         self.assertFalse(w.strip_menu_btn.isHidden())
         self.assertFalse(w.wide_menu_btn.isHidden())
         self.assertFalse(w.card_menu_btn.isHidden())
@@ -487,6 +487,147 @@ class TestV230MouseAndTimings(unittest.TestCase):
         self.assertTrue(w.strip_cls_btn.isHidden())
         w.deleteLater()
         app.processEvents()
+
+    def test_shortcuts_popup_dynamic_content_visibility_lazy_and_seek_direction(self):
+        import subprocess
+        import sys
+        from qt_compat.QtCore import QPoint, Qt
+        from qt_compat.QtWidgets import QApplication, QWidget
+        import hud_shortcuts_popup
+        import hud_theme
+        import mpv_support
+        import nathud
+
+        # 1. stream.view / URL / token sanitization
+        self.assertEqual(mpv_support.sanitize_mpv_title({'title': 'Real Song'}, 'stream.view?id=abc&u=bob&t=tok'), 'Real Song')
+        self.assertEqual(mpv_support.sanitize_mpv_title({}, 'stream.view?id=6ztoMYVa5q9UvSitIofH4f&v=1.13.0&c=Feishin'), '')
+        self.assertEqual(mpv_support.sanitize_mpv_title({}, 'https://music.nat.od.ua/rest/stream.view?id=abc&u=nertyog&s=1&t=2'), '')
+        self.assertEqual(
+            mpv_support.sanitize_mpv_title({}, '', 'https://music.nat.od.ua/rest/stream.view?id=abc&u=nertyog&s=1&t=2'),
+            '',
+        )
+        self.assertEqual(mpv_support.sanitize_mpv_title({}, '', r'C:\Music\01 - Demo Track.flac'), '01 - Demo Track')
+        self.assertEqual(mpv_support.sanitize_mpv_title({}, 'Live Set'), 'Live Set')
+
+        # 2. collect_active_shortcuts reflects live mouse/hotkey/seek changes and conflicts
+        cfg = {
+            'wheel_volume': True, 'wheel_volume_step': 7,
+            'shift_wheel_seek': True, 'wheel_seek_step': 10, 'invert_wheel_seek': False,
+            'ctrl_wheel_opacity': False, 'ctrl_alt_wheel_source': False,
+            'left_click_action': 'prev', 'right_click_action': 'next',
+            'middle_click_action': 'mute', 'middle_drag_move': True, 'lock_position': False,
+            'ctrl_mouse_nav': True, 'ctrl_middle_mute': False, 'mouse_xbtn_nav': True,
+            'double_click_mode': 'toggle', 'mixer_tray_icon': True,
+            'enable_global_hotkeys': True,
+            'global_hotkey_bindings': {'play_pause': 'Ctrl+Alt+P', 'next': 'Ctrl+Alt+N', 'prev': ''},
+        }
+        data = hud_shortcuts_popup.collect_active_shortcuts(cfg, hotkey_status={'next': 'error:1409'})
+        mouse_dict = dict(data['mouse'])
+        self.assertIn('±7%', mouse_dict['Колесо'])
+        self.assertIn('±10', mouse_dict['Shift + Колесо'])
+        self.assertIn('↓+ / ↑−', mouse_dict['Shift + Колесо'])
+        self.assertEqual(mouse_dict['ЛКМ'], 'Предыдущий трек')
+        self.assertEqual(mouse_dict['ПКМ'], 'Следующий трек')
+        self.assertIn('Shift + ПКМ', mouse_dict)
+        self.assertEqual(mouse_dict['СКМ'], 'Отключить / включить звук')
+        self.assertNotIn('Ctrl + Колесо', mouse_dict)
+        self.assertTrue(data['tray'])
+        self.assertTrue(data['hotkeys_enabled'])
+        hk_map = {c: (l, bad) for c, l, bad in data['hotkeys']}
+        self.assertEqual(hk_map['Ctrl+Alt+P'][1], False)
+        self.assertEqual(hk_map['Ctrl+Alt+N'][1], True)
+
+        cfg['invert_wheel_seek'] = True
+        cfg['enable_global_hotkeys'] = False
+        data2 = hud_shortcuts_popup.collect_active_shortcuts(cfg)
+        self.assertIn('↑+ / ↓−', dict(data2['mouse'])['Shift + Колесо'])
+        self.assertFalse(data2['hotkeys_enabled'])
+        self.assertEqual(data2['hotkeys'], [])
+
+        # 3. Wheel seek direction: default Down = +step, Up = -step; inverted flips it
+        class _WheelEv:
+            def __init__(self, dy, mods=Qt.KeyboardModifier.ShiftModifier):
+                self._dy = dy
+                self._mods = mods
+                self.accepted = False
+            def angleDelta(self): return QPoint(0, self._dy)
+            def pixelDelta(self): return QPoint(0, 0)
+            def modifiers(self): return self._mods
+            def accept(self): self.accepted = True
+
+        hw = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+        QWidget.__init__(hw)
+        hw.cfg = {'shift_wheel_seek': True, 'wheel_seek_step': 5, 'invert_wheel_seek': False, 'ctrl_alt_wheel_source': True, 'ctrl_wheel_opacity': True}
+        hw.wheel_volume = True
+        hw._wheel_steps = nathud.WheelSteps()
+        seeks = []
+        hw._step_seek = lambda s: seeks.append(s)
+        hw.wheelEvent(_WheelEv(-120))  # down -> forward +5
+        hw.wheelEvent(_WheelEv(120))   # up -> back -5
+        self.assertEqual(seeks, [5, -5])
+        hw.cfg['invert_wheel_seek'] = True
+        hw.wheelEvent(_WheelEv(-120))  # inverted down -> -5
+        hw.wheelEvent(_WheelEv(120))   # inverted up -> +5
+        self.assertEqual(seeks, [5, -5, -5, 5])
+        hw.deleteLater()
+
+        # 4. Popup renders in offscreen Qt, footer buttons open target settings tab, and btn_visible_help toggles ? button
+        app = QApplication.instance() or QApplication([])
+        opened_tabs = []
+        ctrl = NS(
+            cfg=dict(cfg, btn_visible_help=True),
+            current_theme=dict(hud_theme.THEMES['tokyo_night']),
+            ui=lambda s: s,
+            hotkey_listener=NS(status=lambda: (False, {})),
+            _open_organized_settings=lambda tab=None: opened_tabs.append(tab),
+        )
+        pop = hud_shortcuts_popup.build_shortcuts_popup(ctrl)
+        pop.btn_mouse.click()
+        pop.btn_hotkeys.click()
+        pop.btn_buttons.click()
+        self.assertEqual(opened_tabs, ['Мышь', 'Хоткеи', 'Кнопки'])
+        pop.deleteLater()
+
+        w = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+        QWidget.__init__(w)
+        w.cfg = {'right_click_action': 'menu', 'taskbar_widget_side': 'off', 'btn_visible_source': True, 'show_cover_art': False, 'btn_visible_cover': True, 'btn_visible_help': True}
+        w.pinned = True; w.lock_size = False
+        w.current_theme = dict(hud_theme.THEMES['tokyo_night'])
+        w.ui = lambda s: s; w._set_ui_tooltip = lambda _w, _t: None
+        for nm in ('_on_prev_clicked', '_toggle_play_pause', '_on_next_clicked', '_toggle_pin', '_on_close_clicked', '_toggle_cube_mode', '_toggle_audio_mixer', '_toggle_star', '_cycle_repeat', '_cycle_ab_loop', '_clear_ab_loop', '_toggle_lyrics', '_open_speed_popup', '_toggle_mute', '_begin_seek_drag', '_on_strip_seek_released', '_begin_volume_drag', '_on_vol_released', '_cycle_active_source', '_show_sessions_menu', '_show_target_menu', '_toggle_show_cover', '_update_pin_style', '_open_support_dialog'):
+            setattr(w, nm, Mock())
+        w._format_seek_hover_time = lambda _v: '0:00'
+        w._taskbar_widget_active = lambda: False
+        w.get_effective_border_width = lambda _w, _h: 1.0
+        w._default_cover_pixmap = nathud.create_default_cover_pixmap(44, 6)
+        w.icon_prev = nathud.QIcon(); w.icon_play = nathud.QIcon(); w.icon_next = nathud.QIcon()
+        w.icon_mute = nathud.QIcon(); w.icon_unmute = nathud.QIcon()
+        w._build_ui()
+        w._refresh_card_style = lambda force=False: None
+        w._update_strip_responsive_layout(340, 48)
+        w._update_responsive_layout(340, 95)
+        w._update_card_responsive_layout(240, 440)
+        self.assertFalse(w.strip_help_btn.isHidden())
+        self.assertFalse(w.wide_help_btn.isHidden())
+        self.assertFalse(w.card_help_btn.isHidden())
+        w.cfg['btn_visible_help'] = False
+        w._update_strip_responsive_layout(340, 48)
+        w._update_responsive_layout(340, 95)
+        w._update_card_responsive_layout(240, 440)
+        self.assertTrue(w.strip_help_btn.isHidden())
+        self.assertTrue(w.wide_help_btn.isHidden())
+        self.assertTrue(w.card_help_btn.isHidden())
+        w.deleteLater()
+        app.processEvents()
+
+        # 5. Subprocess lazy-load check: importing nathud must not import hud_shortcuts_popup
+        from pathlib import Path
+        out = subprocess.check_output(
+            [sys.executable, '-c', 'import sys, nathud; print("LOADED=" + str("hud_shortcuts_popup" in sys.modules))'],
+            text=True,
+            cwd=str(Path(__file__).resolve().parent.parent),
+        )
+        self.assertIn('LOADED=False', out)
 
     def test_timings_clamping_and_live_tooltip_update(self):
         import config_support
@@ -530,6 +671,38 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Меню настроек (стандарт)',
             'Следующий трек (меню: Shift+ПКМ / трей)',
             'Меню и настройки (Shift+ПКМ)',
+            'Загрузка трека…',
+            'Подсказка клавиш (?)',
+            '❓ Подсказка клавиш (?)',
+            '❓ Кнопка шпаргалки клавиш (?)',
+            'Быстрый список актуальных жестов мыши и хоткеев',
+            'Шпаргалка клавиш и мыши (ПКМ: скрыть)',
+            'Шпаргалка управления',
+            'Настройки кнопок и мыши…',
+            'Скрыть кнопку «?»',
+            'Управление NatHUD',
+            'Мышь над HUD',
+            'Глобальные клавиши',
+            'Колесо',
+            'Shift + Колесо',
+            'Ctrl + Колесо',
+            'Ctrl + Alt + Колесо',
+            'ЛКМ',
+            'ПКМ',
+            'Shift + ПКМ',
+            'СКМ',
+            'СКМ (удержать)',
+            'Ctrl + ЛКМ / ПКМ',
+            'Ctrl + СКМ',
+            'Боковые кнопки',
+            'Меню настроек',
+            'Перенос HUD',
+            'Пред. / След. трек',
+            'Инвертировать Shift + колесо (перемотка)',
+            'сек',
+            'Трей',
+            'Прозрачность',
+            'Сменить источник',
             'Тайминги и всплывающие подсказки',
             'Сообщения и тосты (мс)',
             'Плашка громкости у HUD (мс)',
@@ -543,7 +716,7 @@ class TestV230MouseAndTimings(unittest.TestCase):
             for lang in LANGUAGE_CODES:
                 val = translate_text(key, lang, I18N)
                 self.assertTrue(val and isinstance(val, str), f'Missing {key!r} for {lang}')
-                if lang != 'ru':
+                if lang != 'ru' and not (lang == 'uk' and key in ('Колесо', 'Shift + Колесо', 'Ctrl + Колесо', 'Ctrl + Alt + Колесо', 'ЛКМ', 'ПКМ', 'Shift + ПКМ', 'СКМ', 'Ctrl + ЛКМ / ПКМ', 'Ctrl + СКМ', 'Трей')):
                     self.assertNotEqual(val, key, f'Untranslated {key!r} for {lang}')
 
 

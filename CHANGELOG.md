@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.31.6] - 2026-12-27
+
+### Added & Fixed
+- **Quick Shortcuts & Gestures Button (`?`, `hud_shortcuts_popup.py`, `hud_layouts.py`, `hud_actions.py`, `hud_settings.py`, `hud_dialogs.py`):** Enabled by default (`btn_visible_help = True`) in the top-right utility corner of Strip/Taskbar, Wide, and Card layouts (hideable from **Settings → Buttons**, **Buttons Editor**, or **RMB → Hide "?" button**). Opens a lazy-loaded themed flyout listing only currently active mouse gestures (with live step sizes, actions, and seek direction) and global hotkeys (with conflict `1409` flags), plus compact footer buttons (`Mouse` / `Hotkeys` / `Buttons`) jumping straight to that tab via `_open_organized_settings(initial_tab=...)`.
+- **Natural `Shift + Wheel` Horizontal Seek Direction + Invert Toggle (`nathud.pyw`, `hud_settings.py`):** Default `Shift + Wheel Down` now seeks forward (`+step`) and `Shift + Wheel Up` seeks backward (`-step`) matching standard horizontal scrolling across Windows/Chrome/editors, with `angleDelta().x()` fallback. Added **Settings → Mouse → Invert Shift + wheel (seek)** (`invert_wheel_seek`) for users who prefer Up=forward.
+- **Sanitized Subsonic/Navidrome `stream.view` Fallback URLs (`mpv_support.py`, `hud_state_view.py`, `nathud.pyw`, `hud_actions.py`):** Added `sanitize_mpv_title()` so transient raw `stream.view?id=...&u=...&t=...` URLs emitted by `mpv.exe` during track switches never appear in the HUD, tooltip, LRCLIB lookup, or Remote Bot (shows `Loading track…` cleanly until tags arrive).
+- **12-language localization:** `885/885 × 12` exact entries, `31/31` dynamic prefixes, `0` RU flags.
+
 ## [2.31.5] - 2026-12-27
 
 ### Fixed & Added

@@ -56,7 +56,7 @@
 * **Удобный ресайз и настройки:** 17 пресетов (`42×40` до `240×440`), прямые поля `Ш × В`, сетка `2×2` быстрых режимов, 3-точечная ручка хвата на панели задач (`64..1600 px`) + перетаскивание средней кнопкой мыши, **конструктор макета**, **11 встроенных тем** (включая *Liquid Glass (Adaptive)*) + своя тема с кодами шаринга `NATHUD1:`.
 * **Мгновенный возврат:** кнопки показа/восстановления в трее и настройках, опциональный хоткей `Показать / скрыть HUD` и wake-IPC (повторный запуск `NatHUD.exe` открывает скрытое окно).
 * **Универсальные источники:** Windows SMTC (Spotify, Deezer, VLC, браузеры и др.), расширение браузера `v1.0.0`, подключение **VLC** в 1 клик, опционально **Feishin + MPV** (`:4333` WS + Windows Credential Manager), а также **Chromecast / DLNA / Kodi / Android TV**.
-* **12 языков интерфейса:** RU, EN, UK, DE, ES, FR, PL, PT, TR, ZH, JA, KO (853 ключей + 31 префикс, без горизонтальных скроллбаров в Настройках).
+* **12 языков интерфейса:** RU, EN, UK, DE, ES, FR, PL, PT, TR, ZH, JA, KO (885 ключей + 31 префикс, без горизонтальных скроллбаров в Настройках).
 * **100% Free & Open Source (MIT + PySide6 LGPL-3.0-only):** никакой телеметрии, сторонних серверов и паролей в `config.json`. Лицензии описаны в [`THIRD_PARTY_LICENSES.txt`](THIRD_PARTY_LICENSES.txt).
 
 ---
@@ -75,8 +75,8 @@
 
 ## Установка и запуск
 
-1. **Установщик Windows:** скачай `NatHUD_Setup_v2.31.5.exe` из [Releases](https://github.com/NatOdUa/NatHUD/releases) — установит `NatHUD.exe`, `nathud-nmh.exe`, папку `browser_extension/`, ярлыки и при желании автозапуск с Windows.
-2. **Portable-версия:** распакуй `NatHUD-v2.31.5-win64-portable.zip` и запускай `START_NATHUD.cmd` (профиль в `%APPDATA%\NatHUD\config.json`).
+1. **Установщик Windows:** скачай `NatHUD_Setup_v2.31.6.exe` из [Releases](https://github.com/NatOdUa/NatHUD/releases) — установит `NatHUD.exe`, `nathud-nmh.exe`, папку `browser_extension/`, ярлыки и при желании автозапуск с Windows.
+2. **Portable-версия:** распакуй `NatHUD-v2.31.6-win64-portable.zip` и запускай `START_NATHUD.cmd` (профиль в `%APPDATA%\NatHUD\config.json`).
 3. **Из исходников:**
    ```powershell
    git clone https://github.com/NatOdUa/NatHUD.git
@@ -103,7 +103,7 @@ python tools/audit_ui_locales.py
 python tools/check_recovery_source.py --require-all
 python -m unittest discover -s tests -p "test_*.py" -v
 
-powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.5
+powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.6
 ```
 
 ---

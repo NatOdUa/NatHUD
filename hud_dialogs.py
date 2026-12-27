@@ -913,6 +913,7 @@ class NatButtonConfigDialog(QDialog):
             ("btn_visible_mixer", "🎚 Кнопка микшера громкости", "Открывает WASAPI-микшер (если включён в Настройках)"),
             ("btn_visible_source", "🎵 Бейдж активного источника", "Пилл с логотипом активного плеера"),
             ("btn_visible_cover", "🖼 Обложка альбома", "Квадратная обложка в широком режиме и карточке"),
+            ("btn_visible_help", "❓ Кнопка шпаргалки клавиш (?)", "Быстрый список актуальных жестов мыши и хоткеев"),
         ]
 
         for key, text, subtext in items:
@@ -1017,12 +1018,12 @@ class NatButtonConfigDialog(QDialog):
         self._updating_checks = True
         try:
             if btn == self.rb_must_have:
-                for k in ["btn_visible_repeat", "btn_visible_ab", "btn_visible_star", "btn_visible_lyrics", "btn_visible_speed", "btn_visible_source", "show_cube_corner_buttons"]:
+                for k in ["btn_visible_repeat", "btn_visible_ab", "btn_visible_star", "btn_visible_lyrics", "btn_visible_speed", "btn_visible_source", "btn_visible_help", "show_cube_corner_buttons"]:
                     if k in self.checkboxes: self.checkboxes[k].setChecked(False)
                 for k in ["btn_visible_vol", "btn_visible_cover"]:
                     if k in self.checkboxes: self.checkboxes[k].setChecked(True)
             elif btn == self.rb_balanced:
-                for k in ["btn_visible_repeat", "btn_visible_ab", "btn_visible_star", "btn_visible_lyrics", "btn_visible_speed", "btn_visible_source", "btn_visible_vol", "btn_visible_cover"]:
+                for k in ["btn_visible_repeat", "btn_visible_ab", "btn_visible_star", "btn_visible_lyrics", "btn_visible_speed", "btn_visible_source", "btn_visible_vol", "btn_visible_cover", "btn_visible_help"]:
                     if k in self.checkboxes: self.checkboxes[k].setChecked(True)
                 if "show_cube_corner_buttons" in self.checkboxes:
                     self.checkboxes["show_cube_corner_buttons"].setChecked(False)
@@ -1044,6 +1045,7 @@ class NatButtonConfigDialog(QDialog):
                    not self.checkboxes.get('btn_visible_lyrics', QCheckBox()).isChecked() and
                    not self.checkboxes.get('btn_visible_speed', QCheckBox()).isChecked() and
                    not self.checkboxes.get('btn_visible_source', QCheckBox()).isChecked() and
+                   not self.checkboxes.get('btn_visible_help', QCheckBox()).isChecked() and
                    not self.checkboxes.get('show_cube_corner_buttons', QCheckBox()).isChecked() and
                    self.checkboxes.get('btn_visible_vol', QCheckBox()).isChecked() and
                    self.checkboxes.get('btn_visible_cover', QCheckBox()).isChecked())
@@ -1056,6 +1058,7 @@ class NatButtonConfigDialog(QDialog):
                   self.checkboxes.get('btn_visible_source', QCheckBox()).isChecked() and
                   self.checkboxes.get('btn_visible_vol', QCheckBox()).isChecked() and
                   self.checkboxes.get('btn_visible_cover', QCheckBox()).isChecked() and
+                  self.checkboxes.get('btn_visible_help', QCheckBox()).isChecked() and
                   not self.checkboxes.get('show_cube_corner_buttons', QCheckBox()).isChecked())
 
         is_full = all(cb.isChecked() for cb in self.checkboxes.values())
