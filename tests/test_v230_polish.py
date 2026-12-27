@@ -797,6 +797,12 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Прозрачность шпаргалки (%)',
             'Масштаб шпаргалки (%)',
             'Окно шпаргалки сброшено',
+            'Набор: по умолчанию (стандартные сочетания)',
+            'Набор: свои сочетания (отличаются от стандартных)',
+            'При включении сразу активируются стандартные сочетания (Ctrl+Shift+Space / стрелки / M / X). Системные медиа-клавиши клавиатуры работают независимо от этой опции.',
+            'Вернуть стандартные (1 клик)',
+            'Стандартные сочетания восстановлены и применены.',
+            'Есть несохранённые изменения — нажмите «Применить».',
         )
         for key in keys:
             for lang in LANGUAGE_CODES:
@@ -995,6 +1001,91 @@ class TestV230MouseAndTimings(unittest.TestCase):
             cwd=str(Path(__file__).resolve().parent.parent),
         )
         self.assertIn('LOADED=False', out)
+
+    def test_hotkeys_tab_explicit_default_indicator_and_one_click_reset(self):
+        from unittest.mock import patch
+        from qt_compat.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QPushButton
+        from hotkey_support import DEFAULT_BINDINGS
+        import hud_settings
+        import hud_theme
+        import nathud
+
+        app = QApplication.instance() or QApplication([])
+
+        def _make_win(enabled, bindings):
+            w = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+            nathud.QWidget.__init__(w)
+            w.cfg = {
+                'language': 'ru',
+                'enable_global_hotkeys': enabled,
+                'global_hotkey_bindings': dict(bindings),
+                'settings_show_all_tabs': False,
+                'window_layer_mode': 'normal',
+                'taskbar_widget_side': 'off',
+            }
+            w.current_lang = 'ru'
+            w.window_layer_mode = 'normal'
+            w.current_theme = dict(hud_theme.THEMES['tokyo_night'])
+            w.ui = lambda s: s
+            w._set_ui_tooltip = lambda _w, _t: None
+            w._persist_settings = Mock()
+            w._refresh_card_style = Mock()
+            w._invalidate_local_commands = Mock()
+            w._build_full_settings_menu = lambda: nathud.QMenu()
+            w._localize_menu = lambda _m: None
+            w._show_toast = Mock()
+            w._taskbar_widget_active = lambda: False
+            w._toggle_global_hotkeys = lambda: w.cfg.__setitem__('enable_global_hotkeys', not w.cfg.get('enable_global_hotkeys', False))
+            w.hotkey_listener = NS(status=lambda: (bool(w.cfg['enable_global_hotkeys']), {}), configure=Mock(), start=Mock(), stop=Mock())
+            w._shortcuts_popup = NS(isVisible=lambda: True, refresh=Mock())
+            return w
+
+        # Case 1: OFF + default bindings shows explicit default preset badge & OFF explanation
+        w_off = _make_win(False, DEFAULT_BINDINGS)
+        captured = {}
+        def _fake_exec_off(dlg):
+            captured['badge'] = dlg.findChild(QLabel, 'hotkeyPresetBadge').text()
+            captured['off_note_hidden'] = dlg.findChild(QLabel, 'hotkeyOffNote').isHidden()
+            captured['reset_enabled'] = dlg.findChild(QPushButton, 'resetGlobalHotkeys').isEnabled()
+            return 0
+        with patch.object(QDialog, 'exec', _fake_exec_off):
+            hud_settings.HudSettings._open_organized_settings(w_off, initial_tab='Хоткеи')
+        self.assertEqual(captured['badge'], 'Набор: по умолчанию (стандартные сочетания)')
+        self.assertFalse(captured['off_note_hidden'])
+        self.assertFalse(captured['reset_enabled'])
+        w_off.deleteLater()
+
+        # Case 2: ON + custom binding shows custom preset badge and 1-click reset restores & applies defaults immediately
+        custom = dict(DEFAULT_BINDINGS)
+        custom['play_pause'] = 'Ctrl+Alt+P'
+        w_on = _make_win(True, custom)
+        res = {}
+        def _fake_exec_on(dlg):
+            badge = dlg.findChild(QLabel, 'hotkeyPresetBadge')
+            reset_btn = dlg.findChild(QPushButton, 'resetGlobalHotkeys')
+            pp_edit = dlg.findChild(QLineEdit, 'hotkey_play_pause')
+            res['before_badge'] = badge.text()
+            res['before_reset_enabled'] = reset_btn.isEnabled()
+            res['off_note_hidden'] = dlg.findChild(QLabel, 'hotkeyOffNote').isHidden()
+            reset_btn.click()
+            res['after_badge'] = badge.text()
+            res['after_edit'] = pp_edit.text()
+            res['after_reset_enabled'] = reset_btn.isEnabled()
+            return 0
+        with patch.object(QDialog, 'exec', _fake_exec_on):
+            hud_settings.HudSettings._open_organized_settings(w_on, initial_tab='Хоткеи')
+        self.assertEqual(res['before_badge'], 'Набор: свои сочетания (отличаются от стандартных)')
+        self.assertTrue(res['before_reset_enabled'])
+        self.assertTrue(res['off_note_hidden'])
+        self.assertEqual(res['after_badge'], 'Набор: по умолчанию (стандартные сочетания)')
+        self.assertEqual(res['after_edit'], 'Ctrl+Shift+Space')
+        self.assertFalse(res['after_reset_enabled'])
+        self.assertEqual(w_on.cfg['global_hotkey_bindings'], DEFAULT_BINDINGS)
+        w_on.hotkey_listener.configure.assert_called_once_with(DEFAULT_BINDINGS)
+        w_on._persist_settings.assert_called()
+        w_on._shortcuts_popup.refresh.assert_called()
+        w_on.deleteLater()
+        app.processEvents()
 
 
 if __name__ == '__main__':

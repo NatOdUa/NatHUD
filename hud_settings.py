@@ -1371,15 +1371,34 @@ class HudSettings:
             self._show_toast(self.ui('Окно шпаргалки сброшено'))
         btn_reset_shortcuts=QPushButton('Сбросить окно шпаргалки');btn_reset_shortcuts.clicked.connect(_reset_shortcuts_window);forms['Кнопки'].addRow(btn_reset_shortcuts)
         note=QLabel('Основные Prev / Play / Next и перемотка сохраняются в компактных режимах, где хватает места.');note.setWordWrap(True);forms['Кнопки'].addRow(note)
-        hk_enable_cb=check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:(self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None, sync_hk_ui()))
+        def _sync_open_shortcuts_popup():
+            hp=getattr(self,'_shortcuts_popup',None)
+            if hp is not None and hp.isVisible():
+                hp.refresh()
         hotkey_form=forms['Хоткеи']; hotkey_edits={}
         keys=normalize_bindings(self.cfg.get('global_hotkey_bindings'))
+        hk_enable_cb=check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:(self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None, sync_hk_ui(), _sync_open_shortcuts_popup()))
+        hk_preset_lbl=QLabel('');hk_preset_lbl.setObjectName('hotkeyPresetBadge');hk_preset_lbl.setWordWrap(True);hk_preset_lbl.setStyleSheet('color:#7aa2f7;font-weight:bold;');hotkey_form.addRow(hk_preset_lbl)
+        hk_off_note=QLabel('При включении сразу активируются стандартные сочетания (Ctrl+Shift+Space / стрелки / M / X). Системные медиа-клавиши клавиатуры работают независимо от этой опции.');hk_off_note.setObjectName('hotkeyOffNote');hk_off_note.setWordWrap(True);hk_off_note.setStyleSheet('color:#9fb0d4;');hotkey_form.addRow(hk_off_note)
         hk_help=QLabel('Введите сочетание, например Ctrl+Shift+F8. Пустое поле отключает действие. Поддерживаются Ctrl / Alt / Shift / Win, A–Z, 0–9, F1–F24 (кроме F12), стрелки, Space, Home, End, PageUp, PageDown, Grave.');hk_help.setWordWrap(True);hotkey_form.addRow(hk_help)
         for slot,label in HOTKEY_LABELS.items():
             edit=QLineEdit(keys[slot]);edit.setObjectName('hotkey_'+slot);edit.setMaxLength(100)
             edit.setPlaceholderText('Отключено');hotkey_edits[slot]=edit;hotkey_form.addRow(label,edit)
         hk_error=QLabel('');hk_error.setWordWrap(True);hotkey_form.addRow(hk_error)
         hk_status=QLabel('');hk_status.setWordWrap(True);hotkey_form.addRow(hk_status)
+        reset_btn=None
+        def refresh_hotkey_preset_badge():
+            is_default=(keys==DEFAULT_BINDINGS)
+            txt='Набор: по умолчанию (стандартные сочетания)' if is_default else 'Набор: свои сочетания (отличаются от стандартных)'
+            hk_preset_lbl.setText(self.ui(txt))
+            if reset_btn is not None:
+                dirty=any(e.text().strip()!=DEFAULT_BINDINGS[s] for s,e in hotkey_edits.items())
+                reset_btn.setEnabled(bool(hk_enable_cb.isChecked()) and (not is_default or dirty))
+        def _on_hk_edited(_text):
+            hk_error.setText(self.ui('Есть несохранённые изменения — нажмите «Применить».'))
+            refresh_hotkey_preset_badge()
+        for _hk_edit in hotkey_edits.values():
+            _hk_edit.textEdited.connect(_on_hk_edited)
         def refresh_hotkey_status():
             enabled,status=self.hotkey_listener.status()
             if not enabled:hk_status.setText('Глобальные хоткеи выключены.');localize_property(hk_status,'text',hk_status.text,hk_status.setText,self.ui);return
@@ -1399,16 +1418,23 @@ class HudSettings:
             keys.update(values)
             for slot,edit in hotkey_edits.items():edit.setText(values[slot])
             self.cfg['global_hotkey_bindings']=dict(values);self._persist_settings()
-            self.hotkey_listener.configure(values);hk_error.setText('Назначения сохранены.');localize_property(hk_error,'text',hk_error.text,hk_error.setText,self.ui);refresh_hotkey_status()
+            self.hotkey_listener.configure(values);hk_error.setText('Назначения сохранены.');localize_property(hk_error,'text',hk_error.text,hk_error.setText,self.ui);refresh_hotkey_preset_badge();refresh_hotkey_status();_sync_open_shortcuts_popup()
         def reset_hotkeys():
-            for slot,edit in hotkey_edits.items():edit.setText(DEFAULT_BINDINGS[slot])
-            hk_error.setText('Стандартные сочетания подготовлены. Нажмите «Применить».');localize_property(hk_error,'text',hk_error.text,hk_error.setText,self.ui)
+            defaults=dict(DEFAULT_BINDINGS)
+            keys.clear();keys.update(defaults)
+            for slot,edit in hotkey_edits.items():edit.setText(defaults[slot])
+            self.cfg['global_hotkey_bindings']=dict(defaults);self._persist_settings()
+            self.hotkey_listener.configure(defaults)
+            hk_error.setText('Стандартные сочетания восстановлены и применены.');localize_property(hk_error,'text',hk_error.text,hk_error.setText,self.ui)
+            refresh_hotkey_preset_badge();refresh_hotkey_status();_sync_open_shortcuts_popup()
         apply_btn=QPushButton('Применить / повторить регистрацию');apply_btn.setObjectName('applyGlobalHotkeys');apply_btn.clicked.connect(apply_hotkeys);hotkey_form.addRow(apply_btn)
-        reset_btn=QPushButton('Стандартные сочетания');reset_btn.clicked.connect(reset_hotkeys);hotkey_form.addRow(reset_btn)
+        reset_btn=QPushButton('Вернуть стандартные (1 клик)');reset_btn.setObjectName('resetGlobalHotkeys');reset_btn.clicked.connect(reset_hotkeys);hotkey_form.addRow(reset_btn)
         def sync_hk_ui():
             hk_on=bool(hk_enable_cb.isChecked())
+            _set_row_active(hotkey_form,hk_off_note,not hk_on)
             for w in (hk_help,*hotkey_edits.values(),hk_error,apply_btn,reset_btn):
                 _set_row_active(hotkey_form,w,hk_on)
+            refresh_hotkey_preset_badge()
         sync_hk_ui()
         hk_timer=QTimer(dlg);hk_timer.setInterval(250);hk_timer.timeout.connect(refresh_hotkey_status);hk_timer.start();refresh_hotkey_status()
         def lan_toggle(enabled):
@@ -1528,6 +1554,7 @@ class HudSettings:
                         if isinstance(label,QLabel):
                             label.setBuddy(widget)
                             label.setWordWrap(True)
+            refresh_hotkey_preset_badge()
             refresh_hotkey_status()
             refresh_size_ui()
             filter_rows(search.text())

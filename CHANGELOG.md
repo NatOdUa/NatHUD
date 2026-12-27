@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.31.10] - 2026-12-27
+
+### Improved
+- **Explicit Default Hotkeys Preset Status & True 1-Click Rollback (`hud_settings.py`, `ui_locale.py`):**
+  - Added a live preset badge on **Settings → Hotkeys** clearly stating whether the bindings are **default (`DEFAULT_BINDINGS`)** or **custom**.
+  - Added a clear note when global hotkeys are OFF explaining that enabling immediately activates the standard `Ctrl+Shift+...` bindings and that hardware/OS media keys work independently.
+  - Upgraded **Restore defaults (1 click)** (`resetGlobalHotkeys`) to immediately restore, save, apply, and re-register `DEFAULT_BINDINGS` (and refresh an open `?` cheatsheet). Automatically enabled only when bindings differ from defaults (saved or unsaved).
+  - Updated translations across all 12 languages (`903/903` exact keys, `31/31` prefixes, `0` RU flags).
+
 ## [2.31.9] - 2026-12-27
 
 ### Improved
