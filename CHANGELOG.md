@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.31.8] - 2026-12-27
+
+### Added
+- **Default Double-Click → Play / Pause (`double_click_action`, `hud_actions.py`, `hud_settings.py`, `config_support.py`, `nathud.pyw`):** Double-clicking empty HUD space or track title now toggles **Play / Pause** by default (works in taskbar mode too; buttons, sliders, and album cover toggles are ignored). Configurable in **Settings → Mouse → Double-click on HUD** (`Play / Pause`, `Mute / Unmute`, `Next track`, `Previous track`, `Switch source`, `Off`). If a size-preset `double_click_mode` is enabled outside the taskbar, size switching takes priority. Reflected live in the `?` shortcuts cheatsheet and translated across all 12 languages (`886` exact keys, `0` RU flags).
+
 ## [2.31.7] - 2026-12-27
 
 ### Fixed

@@ -865,6 +865,56 @@ def handle_left_release(self, e) -> bool:
     return False
 
 
+def resolve_double_click_action(cfg) -> str:
+    val = cfg.get('double_click_action', 'play_pause')
+    return val if val in ('play_pause', 'mute', 'next', 'prev', 'source', 'off') else 'play_pause'
+
+
+def run_double_click_action(self) -> bool:
+    act = resolve_double_click_action(self.cfg)
+    if act == 'play_pause':
+        self._toggle_play_pause()
+        return True
+    if act == 'mute':
+        self._toggle_mute()
+        return True
+    if act == 'next':
+        self._on_next_clicked()
+        return True
+    if act == 'prev':
+        self._on_prev_clicked()
+        return True
+    if act == 'source':
+        self._cycle_active_source()
+        return True
+    return False
+
+
+def handle_left_double_click(self, e) -> bool:
+    from qt_compat.QtCore import Qt
+    from hud_geometry import next_preset
+    if getattr(self, '_custom_editor_step', 0) == 2:
+        e.accept()
+        return True
+    self._left_click_armed = False
+    if e.modifiers() == Qt.KeyboardModifier.NoModifier:
+        if not getattr(self, 'lock_size', False) and not self._taskbar_widget_active():
+            target = next_preset(
+                self.width(),
+                self.height(),
+                self.cfg.get('double_click_mode', 'off'),
+                self.cfg.get('double_click_preset'),
+                self.cfg.get('double_click_alternate'),
+            )
+            if target:
+                self._set_preset_size(*target)
+                e.accept()
+                return True
+        run_double_click_action(self)
+    e.accept()
+    return True
+
+
 def should_right_click_next(self, mods) -> bool:
     from qt_compat.QtCore import Qt
     return self.cfg.get('right_click_action', 'menu') == 'next' and mods == Qt.KeyboardModifier.NoModifier

@@ -629,6 +629,80 @@ class TestV230MouseAndTimings(unittest.TestCase):
         )
         self.assertIn('LOADED=False', out)
 
+    def test_double_click_action_defaults_to_play_pause_and_respects_size_preset(self):
+        import config_support
+        from qt_compat.QtCore import Qt
+        import hud_shortcuts_popup
+
+        self.assertEqual(config_support.normalize_config({}, {})['double_click_action'], 'play_pause')
+        self.assertEqual(config_support.normalize_config({'double_click_action': 'bad'}, {})['double_click_action'], 'play_pause')
+        for val in ('play_pause', 'mute', 'next', 'prev', 'source', 'off'):
+            self.assertEqual(config_support.normalize_config({'double_click_action': val}, {})['double_click_action'], val)
+
+        class _Ev:
+            def __init__(self, mods=Qt.KeyboardModifier.NoModifier):
+                self._mods = mods
+                self.accepted = False
+            def modifiers(self): return self._mods
+            def accept(self): self.accepted = True
+
+        def _ctrl(act='play_pause', mode='off', taskbar=False, step=0):
+            return NS(
+                cfg={'double_click_action': act, 'double_click_mode': mode, 'double_click_preset': [340, 95], 'double_click_alternate': [68, 54]},
+                lock_size=False,
+                _custom_editor_step=step,
+                _left_click_armed=True,
+                _taskbar_widget_active=lambda: taskbar,
+                width=lambda: 340,
+                height=lambda: 95,
+                _set_preset_size=Mock(),
+                _toggle_play_pause=Mock(),
+                _toggle_mute=Mock(),
+                _on_next_clicked=Mock(),
+                _on_prev_clicked=Mock(),
+                _cycle_active_source=Mock(),
+            )
+
+        # Default double-click triggers play/pause in both normal & taskbar mode
+        for tb in (False, True):
+            c = _ctrl(act='play_pause', mode='off', taskbar=tb)
+            ev = _Ev()
+            self.assertTrue(hud_actions.handle_left_double_click(c, ev))
+            self.assertTrue(ev.accepted)
+            self.assertFalse(c._left_click_armed)
+            c._toggle_play_pause.assert_called_once()
+
+        # Configurable actions dispatch properly; 'off' does nothing
+        for act, attr in (('mute', '_toggle_mute'), ('next', '_on_next_clicked'), ('prev', '_on_prev_clicked'), ('source', '_cycle_active_source')):
+            c = _ctrl(act=act)
+            hud_actions.handle_left_double_click(c, _Ev())
+            getattr(c, attr).assert_called_once()
+        c_off = _ctrl(act='off')
+        hud_actions.handle_left_double_click(c_off, _Ev())
+        c_off._toggle_play_pause.assert_not_called()
+
+        # Size preset mode takes priority outside taskbar, while taskbar still triggers double_click_action
+        c_sz = _ctrl(act='play_pause', mode='toggle', taskbar=False)
+        hud_actions.handle_left_double_click(c_sz, _Ev())
+        c_sz._set_preset_size.assert_called_once_with(68, 54)
+        c_sz._toggle_play_pause.assert_not_called()
+        c_tb = _ctrl(act='play_pause', mode='toggle', taskbar=True)
+        hud_actions.handle_left_double_click(c_tb, _Ev())
+        c_tb._set_preset_size.assert_not_called()
+        c_tb._toggle_play_pause.assert_called_once()
+
+        # Custom editor step 2 & modifiers suppress double-click action
+        c_ed = _ctrl(act='play_pause', step=2)
+        hud_actions.handle_left_double_click(c_ed, _Ev())
+        c_ed._toggle_play_pause.assert_not_called()
+        c_mod = _ctrl(act='play_pause')
+        hud_actions.handle_left_double_click(c_mod, _Ev(Qt.KeyboardModifier.ShiftModifier))
+        c_mod._toggle_play_pause.assert_not_called()
+
+        # Cheatsheet shows Pause / Play by default
+        sc = hud_shortcuts_popup.collect_active_shortcuts({'double_click_mode': 'off'})
+        self.assertEqual(dict(sc['mouse'])['Двойной клик'], 'Пауза / воспроизведение')
+
     def test_timings_clamping_and_live_tooltip_update(self):
         import config_support
         import hud_geometry
@@ -666,6 +740,7 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Средняя кнопка (короткий клик)',
             'Выключено',
             'Правая кнопка по HUD',
+            'Двойной клик по HUD',
             'Левая кнопка по HUD (короткий клик)',
             'Стандарт (перенос окна)',
             'Меню настроек (стандарт)',

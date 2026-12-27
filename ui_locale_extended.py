@@ -4139,6 +4139,17 @@ EXTENDED = {
         'HUD 上の右クリック',
         'HUD 우클릭',
     ),
+    'Двойной клик по HUD': (
+        'Doppelklick auf HUD',
+        'Doble clic en HUD',
+        'Double-clic sur le HUD',
+        'Podwójny klik na HUD',
+        'Duplo clique no HUD',
+        'HUD üzerinde çift tık',
+        '在 HUD 上双击',
+        'HUD をダブルクリック',
+        'HUD 더블 클릭',
+    ),
     'Левая кнопка по HUD (короткий клик)': (
         'Linksklick auf HUD (kurz)',
         'Clic izquierdo en HUD (corto)',

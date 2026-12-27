@@ -324,7 +324,7 @@ DEFAULT_CONFIG = {
     "border_width_cube": 1.0, "border_width_strip": 0.5, "border_width_wide": 1.0, "border_width_card": 1.5,
     "border_color_mode": "adaptive", "border_color_fixed": "#7aa2f7", "border_opacity": 80,
     "feedback_ms": 2500, "vol_badge_ms": 1500, "volume_osd_ms": 1800, "tooltip_delay_ms": 180, "pill_collapse_ms": 1200, "wheel_volume_step": 5, "wheel_seek_step": 5, "wheel_opacity_step": 5,
-    "double_click_mode": "off", "double_click_preset": [340,95], "double_click_alternate": [68,54],
+    "double_click_mode": "off", "double_click_action": "play_pause", "double_click_preset": [340,95], "double_click_alternate": [68,54],
     "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "left_click_action": "off", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
     "shift_wheel_seek": True, "invert_wheel_seek": False, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
@@ -2306,9 +2306,9 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
     def eventFilter(self, obj, event):
         etype = event.type()
         if etype == QEvent.Type.MouseButtonDblClick and event.button()==Qt.MouseButton.LeftButton:
-            if event.modifiers() != Qt.KeyboardModifier.NoModifier:
+            if event.modifiers() != Qt.KeyboardModifier.NoModifier or getattr(self, '_custom_editor_step', 0) == 2:
                 return True
-            if isinstance(obj,(QPushButton,QSlider)):
+            if isinstance(obj,(QPushButton,QSlider)) or obj in (getattr(self,'cover_lbl',None), getattr(self,'card_cover_lbl',None)):
                 return True
             self.mouseDoubleClickEvent(event); return True
         if etype == QEvent.Type.MouseButtonPress:
@@ -2437,11 +2437,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
-            self._left_click_armed = False
-            if e.modifiers() == Qt.KeyboardModifier.NoModifier and not getattr(self,'lock_size',False) and not self._taskbar_widget_active():
-                target=next_preset(self.width(),self.height(),self.cfg.get('double_click_mode','off'),self.cfg.get('double_click_preset'),self.cfg.get('double_click_alternate'))
-                if target: self._set_preset_size(*target)
-            e.accept(); return
+            __import__('hud_actions').handle_left_double_click(self, e); return
         super().mouseDoubleClickEvent(e)
 
 

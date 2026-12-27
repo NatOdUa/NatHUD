@@ -1069,6 +1069,7 @@ class HudSettings:
         mid_cb.currentIndexChanged.connect(lambda _: (commit('middle_click_action',mid_cb.currentData()), commit('middle_click_source',mid_cb.currentData()!='off')))
         forms['Мышь'].addRow('Средняя кнопка (короткий клик)',mid_cb)
         combo('Мышь','Правая кнопка по HUD','right_click_action',[('Меню настроек (стандарт)','menu'),('Следующий трек (меню: Shift+ПКМ / трей)','next')],'menu')
+        combo('Мышь','Двойной клик по HUD','double_click_action',[('Пауза / воспроизведение','play_pause'),('Отключить / включить звук','mute'),('Следующий трек','next'),('Предыдущий трек','prev'),('Сменить источник','source'),('Выключено','off')],'play_pause')
         combo('Источники','Громкость Feishin','feishin_native_volume',[('MPV (совместимость)',False),('Авто: Feishin API → MPV',True)],True)
         spin('Источники','Порт Feishin Remote (localhost)','feishin_remote_port',1,65535,4333)
         def _cred_status_text():

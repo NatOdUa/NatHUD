@@ -11,7 +11,7 @@ def _tr_fn(ui=None):
 def collect_active_shortcuts(cfg, hotkey_status=None, ui=None) -> dict:
     """Build live mouse gestures and global hotkey rows directly from current cfg."""
     from hotkey_support import LABELS as HOTKEY_LABELS, normalize_bindings
-    from hud_actions import resolve_left_click_action, resolve_middle_click_action
+    from hud_actions import resolve_double_click_action, resolve_left_click_action, resolve_middle_click_action
 
     c = cfg if isinstance(cfg, dict) else {}
     tr = _tr_fn(ui)
@@ -72,8 +72,19 @@ def collect_active_shortcuts(cfg, hotkey_status=None, ui=None) -> dict:
         'toggle': 'Между двумя',
     }
     dbl = c.get('double_click_mode', 'off')
-    if dbl in dbl_labels:
+    if dbl in dbl_labels and c.get('taskbar_widget_side', 'off') == 'off':
         mouse.append((tr('Двойной клик'), tr(dbl_labels[dbl])))
+    else:
+        dbl_act_labels = {
+            'play_pause': 'Пауза / воспроизведение',
+            'mute': 'Отключить / включить звук',
+            'next': 'Следующий трек',
+            'prev': 'Предыдущий трек',
+            'source': 'Сменить источник',
+        }
+        dbl_act = resolve_double_click_action(c)
+        if dbl_act in dbl_act_labels:
+            mouse.append((tr('Двойной клик'), tr(dbl_act_labels[dbl_act])))
 
     tray = None
     if c.get('mixer_tray_icon', False) or c.get('replace_volume_osd', False):
