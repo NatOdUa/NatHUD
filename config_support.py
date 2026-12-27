@@ -29,6 +29,7 @@ def normalize_config(raw, defaults):
     num('snap_distance_px',0,40,16)
     num('mixer_opacity',.30,1.,.96,False)
     num('shortcuts_opacity',.30,1.,.96,False)
+    cfg['shortcuts_opacity']=round(cfg['shortcuts_opacity'],2)
     num('shortcuts_scale',80,150,100)
     num('playback_speed',.25,3,1.,False)
     for k in ('border_width','border_width_nano','border_width_cube','border_width_strip','border_width_wide','border_width_card'):num(k,0,4,defaults.get(k,1.),False)

@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.31.11] - 2026-12-27
+
+### Fixed & Polished
+- **Fast Double-Click on HUD Buttons/Sliders Preserved (`nathud.pyw`):** Returning `True` on `QEvent.Type.MouseButtonDblClick` for `QPushButton` / `QSlider` swallowed the 2nd click of rapid button presses (e.g., quickly clicking **Next** twice to skip two tracks). `eventFilter` now returns `False` for buttons/sliders so every click registers while still preventing propagation to `NatHUDWindow.mouseDoubleClickEvent`, and keeps swallowing double-clicks on album cover labels.
+- **Shortcuts Cheatsheet Polish (`hud_shortcuts_popup.py`, `config_support.py`):**
+  - Rounded `shortcuts_opacity` cleanly to 2 decimals on save and normalization (eliminates floating-point drift such as `0.8099999999999998`).
+  - Scaling text (`A−` / `A+` / `Ctrl + − / + / 0`) now smoothly auto-resizes the popup when no custom size is saved and shows a quick percentage tooltip.
+  - Wrapped `show()` inside `_applying_geometry` so initial DPI/layout `resizeEvent`s never save a spurious `shortcuts_size` before the user manually resizes.
+
 ## [2.31.10] - 2026-12-27
 
 ### Improved

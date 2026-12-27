@@ -1087,6 +1087,92 @@ class TestV230MouseAndTimings(unittest.TestCase):
         w_on.deleteLater()
         app.processEvents()
 
+    def test_fast_button_double_click_not_swallowed_and_shortcuts_polish(self):
+        from qt_compat.QtCore import QEvent, QPoint, QPointF, Qt
+        from qt_compat.QtGui import QMouseEvent
+        from qt_compat.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+        import config_support
+        import hud_shortcuts_popup
+        import hud_theme
+        import nathud
+
+        app = QApplication.instance() or QApplication([])
+
+        # 1. Fast double-click on QPushButton fires clicked without triggering window dblclick;
+        #    cover_lbl swallows dblclick; title/empty label triggers window dblclick.
+        hw = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+        QWidget.__init__(hw)
+        hw.resize(240, 80)
+        hw._custom_editor_step = 0
+        hw.cover_lbl = QLabel('Cover', hw)
+        hw.card_cover_lbl = QLabel('CardCover', hw)
+        hw.title_lbl = QLabel('Title', hw)
+        btn = QPushButton('Next', hw)
+        btn.resize(48, 28)
+        for child in (hw.cover_lbl, hw.card_cover_lbl, hw.title_lbl, btn):
+            child.installEventFilter(hw)
+        btn_clicks = []
+        win_dbl = []
+        btn.clicked.connect(lambda: btn_clicks.append(1))
+        hw.mouseDoubleClickEvent = lambda e: (win_dbl.append(1), e.accept())
+
+        pt = QPointF(10, 10)
+        for target in (btn, hw.cover_lbl, hw.card_cover_lbl, hw.title_lbl):
+            ev1 = QMouseEvent(QEvent.Type.MouseButtonDblClick, pt, pt, Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+            ev2 = QMouseEvent(QEvent.Type.MouseButtonRelease, pt, pt, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+            QApplication.sendEvent(target, ev1)
+            QApplication.sendEvent(target, ev2)
+        self.assertEqual(len(btn_clicks), 1)
+        self.assertEqual(len(win_dbl), 1)
+        hw.deleteLater()
+
+        # 2. Clean 2-decimal rounding for shortcuts_opacity (no float drift like 0.8099999999999998)
+        sc_norm = config_support.normalize_config({'shortcuts_opacity': 0.8099999999999998}, {'shortcuts_opacity': 0.96})
+        self.assertEqual(sc_norm['shortcuts_opacity'], 0.81)
+
+        cfg = {
+            'shortcuts_opacity': 0.96,
+            'shortcuts_scale': 100,
+            'shortcuts_size': None,
+            'shortcuts_pos': None,
+            'shortcuts_pinned': False,
+            'wheel_opacity_step': 5,
+            'wheel_volume': True,
+            'shift_wheel_seek': True,
+        }
+        ctrl = NS(cfg=cfg, current_theme=dict(hud_theme.THEMES['tokyo_night']), ui=lambda s: s, hotkey_listener=NS(status=lambda: (False, {})))
+        pop = hud_shortcuts_popup.build_shortcuts_popup(ctrl)
+        pop.show_near()
+        app.processEvents()
+
+        # show_near must not persist shortcuts_size on initial show
+        self.assertIsNone(cfg['shortcuts_size'])
+        base_w = pop.width()
+
+        # Repeated Ctrl+Wheel steps stay cleanly rounded to 2 decimals
+        class _WheelEv:
+            def __init__(self, dy):
+                self._dy = dy
+                self.accepted = False
+            def modifiers(self): return Qt.KeyboardModifier.ControlModifier
+            def angleDelta(self): return QPoint(0, self._dy)
+            def globalPosition(self): return NS(toPoint=lambda: QPoint(100, 100))
+            def accept(self): self.accepted = True
+
+        for _ in range(3):
+            pop._handle_wheel_opacity(_WheelEv(-120))
+        self.assertEqual(cfg['shortcuts_opacity'], 0.81)
+        self.assertEqual(str(cfg['shortcuts_opacity']), '0.81')
+
+        # apply_scale auto-widens when shortcuts_size is None without saving shortcuts_size
+        pop.apply_scale(130, show_tip=True)
+        app.processEvents()
+        self.assertGreater(pop.width(), base_w)
+        self.assertIsNone(cfg['shortcuts_size'])
+
+        pop.deleteLater()
+        app.processEvents()
+
 
 if __name__ == '__main__':
     unittest.main()

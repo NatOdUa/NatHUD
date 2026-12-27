@@ -105,13 +105,13 @@ Keep `nathud-nmh.exe` and `browser_extension/` (`v1.0.0`) next to NatHUD (includ
 ## Installation
 
 ### Option 1 — Windows Installer *(Recommended)*
-1. Download **`NatHUD_Setup_v2.31.10.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
+1. Download **`NatHUD_Setup_v2.31.11.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
 2. Run the installer (user-scope, no admin required).
 3. Choose optional **Desktop shortcut** and **Launch at Windows startup**.
 4. The `browser_extension/` folder and `nathud-nmh.exe` are placed right in `%LOCALAPPDATA%\Programs\NatHUD\`.
 
 ### Option 2 — Portable ZIP *(Zero Installation)*
-1. Download **`NatHUD-v2.31.10-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
+1. Download **`NatHUD-v2.31.11-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
 2. Run **`START_NATHUD.cmd`** (uses `%APPDATA%\NatHUD\config.json`, or portable `config.json` beside `NatHUD.exe`).
 
 ### Option 3 — Package Managers *(Manifests Included)*
@@ -180,7 +180,7 @@ python tools/check_recovery_source.py --require-all
 python -m unittest discover -s tests -p "test_*.py" -v
 
 # Build standalone EXEs, portable ZIP, extension ZIP, installer & SHA256SUMS.txt
-powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.10
+powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.11
 ```
 
 See [docs/PLAYERS_SETUP.md](docs/PLAYERS_SETUP.md), [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).

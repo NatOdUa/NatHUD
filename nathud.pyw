@@ -2311,9 +2311,11 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
     def eventFilter(self, obj, event):
         etype = event.type()
         if etype == QEvent.Type.MouseButtonDblClick and event.button()==Qt.MouseButton.LeftButton:
+            if isinstance(obj,(QPushButton,QSlider)):
+                return False
             if event.modifiers() != Qt.KeyboardModifier.NoModifier or getattr(self, '_custom_editor_step', 0) == 2:
                 return True
-            if isinstance(obj,(QPushButton,QSlider)) or obj in (getattr(self,'cover_lbl',None), getattr(self,'card_cover_lbl',None)):
+            if obj in (getattr(self,'cover_lbl',None), getattr(self,'card_cover_lbl',None)):
                 return True
             self.mouseDoubleClickEvent(event); return True
         if etype == QEvent.Type.MouseButtonPress:

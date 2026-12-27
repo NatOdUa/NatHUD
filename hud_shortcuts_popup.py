@@ -182,14 +182,14 @@ def build_shortcuts_popup(controller):
             self.btn_scale_down.setObjectName('ShortcutsHdrBtn')
             self.btn_scale_down.setFixedSize(24, 24)
             self.btn_scale_down.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.btn_scale_down.clicked.connect(lambda: self.apply_scale(self._scale() - 10))
+            self.btn_scale_down.clicked.connect(lambda: self.apply_scale(self._scale() - 10, show_tip=True))
             hdr.addWidget(self.btn_scale_down)
 
             self.btn_scale_up = QPushButton('A+')
             self.btn_scale_up.setObjectName('ShortcutsHdrBtn')
             self.btn_scale_up.setFixedSize(24, 24)
             self.btn_scale_up.setCursor(Qt.CursorShape.PointingHandCursor)
-            self.btn_scale_up.clicked.connect(lambda: self.apply_scale(self._scale() + 10))
+            self.btn_scale_up.clicked.connect(lambda: self.apply_scale(self._scale() + 10, show_tip=True))
             hdr.addWidget(self.btn_scale_up)
 
             self.btn_pin = QPushButton('📌')
@@ -284,7 +284,7 @@ def build_shortcuts_popup(controller):
         def apply_opacity(self, value=None) -> float:
             raw = self._cfg().get('shortcuts_opacity', 0.96) if value is None else value
             try:
-                op = max(0.30, min(1.0, float(raw)))
+                op = round(max(0.30, min(1.0, float(raw))), 2)
             except (TypeError, ValueError):
                 op = 0.96
             if isinstance(getattr(self.controller, 'cfg', None), dict):
@@ -292,7 +292,7 @@ def build_shortcuts_popup(controller):
             self.setWindowOpacity(op)
             return op
 
-        def apply_scale(self, value=None) -> int:
+        def apply_scale(self, value=None, show_tip: bool = False) -> int:
             raw = self._scale() if value is None else value
             try:
                 sc = max(80, min(150, int(round(float(raw)))))
@@ -301,6 +301,23 @@ def build_shortcuts_popup(controller):
             if isinstance(getattr(self.controller, 'cfg', None), dict):
                 self.controller.cfg['shortcuts_scale'] = sc
             self.refresh()
+            if self._cfg().get('shortcuts_size') is None:
+                self._applying_geometry = True
+                try:
+                    pw, ph = self._compute_auto_size()
+                    self.resize(pw, ph)
+                    nx, ny = self._clamp_pos_to_screen(self.x(), self.y(), pw, ph)
+                    self.move(nx, ny)
+                finally:
+                    self._applying_geometry = False
+            if show_tip and self.isVisible():
+                QToolTip.showText(
+                    self.mapToGlobal(QPoint(self.width() // 2, 24)),
+                    f"{self._tr('Масштаб текста')}: {sc}%",
+                    self,
+                    QRect(),
+                    1200,
+                )
             self._save_geom_timer.start()
             return sc
 
@@ -662,12 +679,11 @@ def build_shortcuts_popup(controller):
                     pw, ph = self._compute_auto_size()
                 self.resize(pw, ph)
                 self._position_window(anchor_btn)
+                self.show()
+                self.raise_()
+                self.activateWindow()
             finally:
                 self._applying_geometry = False
-
-            self.show()
-            self.raise_()
-            self.activateWindow()
 
         def _show_popup_menu(self, global_pos=None):
             tr = self._tr
@@ -895,15 +911,15 @@ def build_shortcuts_popup(controller):
                 return
             if mods & Qt.KeyboardModifier.ControlModifier:
                 if key in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-                    self.apply_scale(self._scale() + 10)
+                    self.apply_scale(self._scale() + 10, show_tip=True)
                     e.accept()
                     return
                 if key == Qt.Key.Key_Minus:
-                    self.apply_scale(self._scale() - 10)
+                    self.apply_scale(self._scale() - 10, show_tip=True)
                     e.accept()
                     return
                 if key == Qt.Key.Key_0:
-                    self.apply_scale(100)
+                    self.apply_scale(100, show_tip=True)
                     e.accept()
                     return
             super().keyPressEvent(e)
