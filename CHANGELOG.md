@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.31.9] - 2026-12-27
+
+### Improved
+- **Resizable, Draggable, Scalable `?` Shortcuts Cheatsheet (`hud_shortcuts_popup.py`, `hud_settings.py`, `config_support.py`, `nathud.pyw`):**
+  - Expanded default width (`332px` → `440px`), relaxed height limits, and added full 8-edge Win32 `WM_NCHITTEST` + `QSizeGrip` resizing (`320×220` to `960×900`) with comfortable scaled typography (`Segoe UI` 11–13px at `100%`).
+  - Added free LMB dragging from any empty area/label inside the popup with persistent position/size (`shortcuts_pos`, `shortcuts_size`), **`Ctrl + Wheel`** live opacity adjustment (`30–100%`, `shortcuts_opacity`), **`A−` / `A+`** and **`Ctrl + − / + / 0`** text scaling (`80–150%`, `shortcuts_scale`), **`📌` pin-on-top** (`shortcuts_pinned`, prevents auto-hide on blur), and **`⋯` / RMB context menu** with opacity/scale presets, Snap to HUD, and Reset.
+  - Added **Cheatsheet opacity (%)**, **Cheatsheet scale (%)**, and **Reset cheatsheet window** controls in **Settings → Buttons** (all live-synced with zero idle load; `hud_shortcuts_popup` stays lazily loaded). Translated across all 12 languages (`897` exact keys, `0` RU flags).
+
 ## [2.31.8] - 2026-12-27
 
 ### Added

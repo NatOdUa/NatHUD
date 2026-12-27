@@ -786,13 +786,215 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Сворачивание Dynamic Pill (мс)',
             'Сбросить тайминги по умолчанию',
             'Тайминги сброшены',
+            'Масштаб текста',
+            'Закрепить поверх (не скрывать)',
+            'Уменьшить текст (Ctrl+−)',
+            'Увеличить текст (Ctrl++)',
+            'Меню шпаргалки',
+            'Привязать к HUD (сбросить позицию)',
+            'Сбросить размер и вид шпаргалки',
+            'Сбросить окно шпаргалки',
+            'Прозрачность шпаргалки (%)',
+            'Масштаб шпаргалки (%)',
+            'Окно шпаргалки сброшено',
         )
         for key in keys:
             for lang in LANGUAGE_CODES:
                 val = translate_text(key, lang, I18N)
                 self.assertTrue(val and isinstance(val, str), f'Missing {key!r} for {lang}')
-                if lang != 'ru' and not (lang == 'uk' and key in ('Колесо', 'Shift + Колесо', 'Ctrl + Колесо', 'Ctrl + Alt + Колесо', 'ЛКМ', 'ПКМ', 'Shift + ПКМ', 'СКМ', 'Ctrl + ЛКМ / ПКМ', 'Ctrl + СКМ', 'Трей')):
+                if lang != 'ru' and not (lang == 'uk' and key in ('Колесо', 'Shift + Колесо', 'Ctrl + Колесо', 'Ctrl + Alt + Колесо', 'ЛКМ', 'ПКМ', 'Shift + ПКМ', 'СКМ', 'Ctrl + ЛКМ / ПКМ', 'Ctrl + СКМ', 'Трей', 'Меню шпаргалки', 'Масштаб шпаргалки (%)')):
                     self.assertNotEqual(val, key, f'Untranslated {key!r} for {lang}')
+
+    def test_shortcuts_popup_resizable_draggable_opacity_scale_pin_and_reset(self):
+        import subprocess
+        import sys
+        from pathlib import Path
+        from qt_compat.QtCore import QEvent, QPoint, Qt
+        from qt_compat.QtWidgets import QApplication
+        import config_support
+        import hud_shortcuts_popup
+        import hud_theme
+
+        # 1. Config normalization defaults & clamping
+        sc_defaults = {
+            'shortcuts_opacity': 0.96,
+            'shortcuts_scale': 100,
+            'shortcuts_size': None,
+            'shortcuts_pos': None,
+            'shortcuts_pinned': False,
+        }
+        d = config_support.normalize_config({}, sc_defaults)
+        self.assertAlmostEqual(d['shortcuts_opacity'], 0.96)
+        self.assertEqual(d['shortcuts_scale'], 100)
+        self.assertIsNone(d['shortcuts_size'])
+        self.assertIsNone(d['shortcuts_pos'])
+        self.assertFalse(d['shortcuts_pinned'])
+
+        c = config_support.normalize_config({
+            'shortcuts_opacity': 0.05,
+            'shortcuts_scale': 260,
+            'shortcuts_size': [100, 1200],
+            'shortcuts_pos': [999999, 10],
+            'shortcuts_pinned': 'yes',
+        }, sc_defaults)
+        self.assertAlmostEqual(c['shortcuts_opacity'], 0.30)
+        self.assertEqual(c['shortcuts_scale'], 150)
+        self.assertEqual(c['shortcuts_size'], [320, 900])
+        self.assertIsNone(c['shortcuts_pos'])
+        self.assertFalse(c['shortcuts_pinned'])
+
+        c2 = config_support.normalize_config({
+            'shortcuts_opacity': 1.5,
+            'shortcuts_scale': 50,
+            'shortcuts_size': [520, 480],
+            'shortcuts_pos': [120, 140],
+            'shortcuts_pinned': True,
+        }, sc_defaults)
+        self.assertAlmostEqual(c2['shortcuts_opacity'], 1.0)
+        self.assertEqual(c2['shortcuts_scale'], 80)
+        self.assertEqual(c2['shortcuts_size'], [520, 480])
+        self.assertEqual(c2['shortcuts_pos'], [120, 140])
+        self.assertTrue(c2['shortcuts_pinned'])
+
+        # 2. Popup geometry, opacity, scale, pin, resize/drag persistence, and reset
+        app = QApplication.instance() or QApplication([])
+        persists = []
+        cfg = {
+            'shortcuts_opacity': 0.96,
+            'shortcuts_scale': 100,
+            'shortcuts_size': None,
+            'shortcuts_pos': None,
+            'shortcuts_pinned': False,
+            'wheel_opacity_step': 5,
+            'wheel_volume': True,
+            'shift_wheel_seek': True,
+            'ctrl_wheel_opacity': True,
+            'ctrl_alt_wheel_source': True,
+        }
+        ctrl = NS(
+            cfg=cfg,
+            current_theme=dict(hud_theme.THEMES['tokyo_night']),
+            ui=lambda s: s,
+            hotkey_listener=NS(status=lambda: (False, {})),
+            _open_organized_settings=Mock(),
+            _persist_settings=lambda: persists.append(dict(cfg)),
+        )
+        pop = hud_shortcuts_popup.build_shortcuts_popup(ctrl)
+        pop.show_near()
+        app.processEvents()
+
+        # Wider, readable, resizable
+        self.assertGreaterEqual(pop.width(), 420)
+        self.assertEqual(pop.minimumWidth(), 320)
+        self.assertGreaterEqual(pop.maximumWidth(), 900)
+
+        # Opacity control + clamp
+        self.assertAlmostEqual(pop.apply_opacity(0.65), 0.65, places=2)
+        self.assertAlmostEqual(cfg['shortcuts_opacity'], 0.65, places=2)
+        self.assertAlmostEqual(pop.apply_opacity(0.10), 0.30, places=2)
+        self.assertAlmostEqual(pop.apply_opacity(1.50), 1.00, places=2)
+        pop.apply_opacity(0.80)
+
+        # Ctrl+Wheel adjusts opacity
+        class _WheelEv:
+            def __init__(self, dy, mods):
+                self._dy = dy
+                self._mods = mods
+                self.accepted = False
+            def modifiers(self): return self._mods
+            def angleDelta(self): return QPoint(0, self._dy)
+            def globalPosition(self): return NS(toPoint=lambda: QPoint(100, 100))
+            def accept(self): self.accepted = True
+
+        w_ev = _WheelEv(-120, Qt.KeyboardModifier.ControlModifier)
+        self.assertTrue(pop._handle_wheel_opacity(w_ev))
+        self.assertTrue(w_ev.accepted)
+        self.assertAlmostEqual(cfg['shortcuts_opacity'], 0.75, places=2)
+
+        # Plain wheel without Ctrl is ignored by opacity handler (so scroll works)
+        w_plain = _WheelEv(-120, Qt.KeyboardModifier.NoModifier)
+        self.assertFalse(pop._handle_wheel_opacity(w_plain))
+
+        # Scale control + header buttons
+        base_title_px = pop._last_title_px
+        base_key_min_w = pop._last_key_min_w
+        pop.apply_scale(130)
+        self.assertEqual(cfg['shortcuts_scale'], 130)
+        self.assertGreater(pop._last_title_px, base_title_px)
+        self.assertGreater(pop._last_key_min_w, base_key_min_w)
+        pop.btn_scale_down.click()
+        self.assertEqual(cfg['shortcuts_scale'], 120)
+        pop.btn_scale_up.click()
+        self.assertEqual(cfg['shortcuts_scale'], 130)
+
+        # Pinning prevents WindowDeactivate hide; _menu_open also prevents hide
+        pop.btn_pin.click()
+        self.assertTrue(cfg['shortcuts_pinned'])
+        pop.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+        self.assertTrue(pop.isVisible())
+        pop.btn_pin.click()
+        self.assertFalse(cfg['shortcuts_pinned'])
+        pop._menu_open = True
+        pop.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+        self.assertTrue(pop.isVisible())
+        pop._menu_open = False
+        pop.changeEvent(QEvent(QEvent.Type.WindowDeactivate))
+        self.assertFalse(pop.isVisible())
+
+        # Resize persists shortcuts_size; drag persists shortcuts_pos; show_near restores both
+        pop.show_near()
+        pop.resize(540, 420)
+        app.processEvents()
+        self.assertEqual(cfg['shortcuts_size'], [540, 420])
+
+        class _MouseEv:
+            def __init__(self, x, y, btn=Qt.MouseButton.LeftButton, btns=Qt.MouseButton.LeftButton):
+                self._pt = QPoint(x, y)
+                self._btn = btn
+                self._btns = btns
+                self.accepted = False
+            def button(self): return self._btn
+            def buttons(self): return self._btns
+            def globalPosition(self): return NS(toPoint=lambda: self._pt)
+            def accept(self): self.accepted = True
+
+        ox, oy = pop.x(), pop.y()
+        self.assertTrue(pop._begin_drag(_MouseEv(ox + 100, oy + 40), QPoint(100, 40)))
+        self.assertTrue(pop._update_drag(_MouseEv(ox + 140, oy + 70)))
+        self.assertTrue(pop._end_drag(_MouseEv(ox + 140, oy + 70, btns=Qt.MouseButton.NoButton)))
+        self.assertIsInstance(cfg['shortcuts_pos'], list)
+        saved_pos = list(cfg['shortcuts_pos'])
+
+        pop.hide()
+        pop.show_near()
+        app.processEvents()
+        self.assertEqual([pop.width(), pop.height()], [540, 420])
+        self.assertEqual([pop.x(), pop.y()], saved_pos)
+
+        # reset_position clears only pos
+        pop.reset_position()
+        self.assertIsNone(cfg['shortcuts_pos'])
+        self.assertEqual(cfg['shortcuts_size'], [540, 420])
+
+        # reset_window restores all 5 keys
+        pop.reset_window()
+        self.assertIsNone(cfg['shortcuts_pos'])
+        self.assertIsNone(cfg['shortcuts_size'])
+        self.assertAlmostEqual(cfg['shortcuts_opacity'], 0.96, places=2)
+        self.assertEqual(cfg['shortcuts_scale'], 100)
+        self.assertFalse(cfg['shortcuts_pinned'])
+        self.assertGreater(len(persists), 0)
+
+        pop.deleteLater()
+        app.processEvents()
+
+        # 3. Subprocess lazy-load invariant
+        out = subprocess.check_output(
+            [sys.executable, '-c', 'import sys, nathud; print("LOADED=" + str("hud_shortcuts_popup" in sys.modules))'],
+            text=True,
+            cwd=str(Path(__file__).resolve().parent.parent),
+        )
+        self.assertIn('LOADED=False', out)
 
 
 if __name__ == '__main__':

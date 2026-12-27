@@ -1341,6 +1341,35 @@ class HudSettings:
             try:menu_preset_cb.setCurrentIndex(max(0,menu_preset_cb.findData(self.cfg.get('context_menu_preset','compact'))))
             finally:menu_preset_cb.blockSignals(prev)
         btn_menu_builder=QPushButton('Настроить меню ПКМ…');btn_menu_builder.clicked.connect(_open_menu_builder);forms['Кнопки'].addRow(btn_menu_builder)
+        shortcuts_opacity_sp=QSpinBox();shortcuts_opacity_sp.setRange(30,100);shortcuts_opacity_sp.setSingleStep(5);shortcuts_opacity_sp.setSuffix('%')
+        shortcuts_opacity_sp.setValue(int(round(max(0.30,min(1.0,float(self.cfg.get('shortcuts_opacity',0.96))))*100)))
+        def _on_shortcuts_opacity(val):
+            op=max(0.30,min(1.0,float(val)/100.0))
+            commit('shortcuts_opacity',op)
+            hp=getattr(self,'_shortcuts_popup',None)
+            if hp is not None and hasattr(hp,'apply_opacity'):hp.apply_opacity(op)
+        shortcuts_opacity_sp.valueChanged.connect(_on_shortcuts_opacity)
+        forms['Кнопки'].addRow('Прозрачность шпаргалки (%)',shortcuts_opacity_sp)
+        shortcuts_scale_sp=QSpinBox();shortcuts_scale_sp.setRange(80,150);shortcuts_scale_sp.setSingleStep(5);shortcuts_scale_sp.setSuffix('%')
+        shortcuts_scale_sp.setValue(max(80,min(150,int(round(float(self.cfg.get('shortcuts_scale',100)))))))
+        def _on_shortcuts_scale(val):
+            sc=max(80,min(150,int(val)))
+            commit('shortcuts_scale',sc)
+            hp=getattr(self,'_shortcuts_popup',None)
+            if hp is not None and hasattr(hp,'apply_scale'):hp.apply_scale(sc)
+        shortcuts_scale_sp.valueChanged.connect(_on_shortcuts_scale)
+        forms['Кнопки'].addRow('Масштаб шпаргалки (%)',shortcuts_scale_sp)
+        def _reset_shortcuts_window():
+            self.cfg['shortcuts_pos']=None;self.cfg['shortcuts_size']=None;self.cfg['shortcuts_opacity']=0.96;self.cfg['shortcuts_scale']=100;self.cfg['shortcuts_pinned']=False
+            self._persist_settings()
+            for sp,val in ((shortcuts_opacity_sp,96),(shortcuts_scale_sp,100)):
+                prev=sp.blockSignals(True)
+                try:sp.setValue(val)
+                finally:sp.blockSignals(prev)
+            hp=getattr(self,'_shortcuts_popup',None)
+            if hp is not None and hasattr(hp,'reset_window'):hp.reset_window()
+            self._show_toast(self.ui('Окно шпаргалки сброшено'))
+        btn_reset_shortcuts=QPushButton('Сбросить окно шпаргалки');btn_reset_shortcuts.clicked.connect(_reset_shortcuts_window);forms['Кнопки'].addRow(btn_reset_shortcuts)
         note=QLabel('Основные Prev / Play / Next и перемотка сохраняются в компактных режимах, где хватает места.');note.setWordWrap(True);forms['Кнопки'].addRow(note)
         hk_enable_cb=check('Хоткеи','Включить глобальные хоткеи','enable_global_hotkeys',False,lambda v:(self._toggle_global_hotkeys() if bool(v)!=bool(self.cfg.get('enable_global_hotkeys',False)) else None, sync_hk_ui()))
         hotkey_form=forms['Хоткеи']; hotkey_edits={}

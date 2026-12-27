@@ -330,6 +330,7 @@ DEFAULT_CONFIG = {
     "playback_speed": 1.0, "ui_preset": "balanced",
     "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,
     "btn_visible_speed": True, "btn_visible_vol": True, "btn_visible_cover": True, "btn_visible_source": True, "btn_visible_help": True,
+    "shortcuts_opacity": 0.96, "shortcuts_scale": 100, "shortcuts_size": None, "shortcuts_pos": None, "shortcuts_pinned": False,
     "audio_mixer_enabled": True, "btn_visible_mixer": True, "mixer_preset": "flyout", "mixer_opacity": 0.96, "mixer_sizes": {},
     "mixer_show_inactive": False, "mixer_show_meters": True, "mixer_pinned_apps": [], "mixer_hidden_apps": [], "mixer_hidden_devices": [], "mixer_detached_pos": None,
     "replace_volume_osd": False, "volume_osd_mode": "osd", "volume_osd_step": 2, "mixer_tray_icon": False, "dynamic_pill_enabled": False, "smart_dodge_enabled": False, "mixer_audio_profiles": {}, "auto_ducking_enabled": False, "auto_ducking_percent": 50,
@@ -2088,6 +2089,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             sp.close(); sp.deleteLater(); self._speed_popup = None
         mx = getattr(self, '_audio_mixer_win', None)
         if mx is not None: mx.apply_theme()
+        hp = getattr(self, '_shortcuts_popup', None)
+        if hp is not None: hp.refresh()
 
         # 5. Refresh play/pause icon and HTML track info
         self._sync_state()
@@ -2116,6 +2119,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         if hasattr(self, 'custom_page'): self.custom_page.rebuild_widgets()
         mx = getattr(self, '_audio_mixer_win', None)
         if mx is not None: mx.apply_theme()
+        hp = getattr(self, '_shortcuts_popup', None)
+        if hp is not None: hp.refresh()
         self._sync_state()
 
     def save_custom_theme(self, theme_dict):

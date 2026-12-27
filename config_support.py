@@ -28,6 +28,8 @@ def normalize_config(raw, defaults):
     num('feedback_ms',400,8000,2500)
     num('snap_distance_px',0,40,16)
     num('mixer_opacity',.30,1.,.96,False)
+    num('shortcuts_opacity',.30,1.,.96,False)
+    num('shortcuts_scale',80,150,100)
     num('playback_speed',.25,3,1.,False)
     for k in ('border_width','border_width_nano','border_width_cube','border_width_strip','border_width_wide','border_width_card'):num(k,0,4,defaults.get(k,1.),False)
     for k in ('border_radius_fixed','border_radius_large','border_radius_medium','border_radius_small'):num(k,0,32,defaults.get(k,4))
@@ -45,6 +47,16 @@ def normalize_config(raw, defaults):
         cfg['mixer_detached_pos']=None
     elif isinstance(mp,(list,tuple)):
         cfg['mixer_detached_pos']=[int(mp[0]),int(mp[1])]
+    sp=cfg.get('shortcuts_pos')
+    if sp is not None and (not isinstance(sp,(list,tuple)) or len(sp)!=2 or any(not valid_number(i) or abs(i)>=100000 for i in sp)):
+        cfg['shortcuts_pos']=None
+    elif isinstance(sp,(list,tuple)):
+        cfg['shortcuts_pos']=[int(sp[0]),int(sp[1])]
+    ss=cfg.get('shortcuts_size')
+    if ss is not None and (not isinstance(ss,(list,tuple)) or len(ss)!=2 or not all(valid_number(n) for n in ss)):
+        cfg['shortcuts_size']=None
+    elif isinstance(ss,(list,tuple)):
+        cfg['shortcuts_size']=[max(320,min(960,int(round(ss[0])))),max(220,min(900,int(round(ss[1]))))]
     for key in ('double_click_preset','double_click_alternate'):
         v=cfg.get(key)
         if not isinstance(v,(list,tuple)) or len(v)!=2 or any(type(i) is not int or i<30 or i>8192 for i in v):cfg[key]=list(defaults.get(key,[340,95]))
