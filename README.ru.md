@@ -103,7 +103,7 @@ python tools/audit_ui_locales.py
 python tools/check_recovery_source.py --require-all
 python -m unittest discover -s tests -p "test_*.py" -v
 
-powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.32.0
+powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.33.0
 ```
 
 ---

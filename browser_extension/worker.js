@@ -46,8 +46,19 @@ function pageOp(command, prevVideoId){
     return buttons.length===1?buttons[0]:null;
   };
   const liked=()=>{const b=likeButton();return b?b.getAttribute('aria-pressed')==='true':null;};
-  function actions(){const a=['play','pause','play_pause','set_volume','adjust_volume','set_mute','set_repeat','set_speed'];if(Number.isFinite(v.duration)&&v.duration>0)a.push('seek','adjust_seek');if(enabled(next())||!!upNext())a.push('next');if(enabled(prev())||hasSafePrev)a.push('prev');if(likeButton())a.push('set_like');return a;}
-  if(!command){return {track,site:location.hostname==='music.youtube.com'?'ytm':'youtube',title:(navigator.mediaSession?.metadata?.title||document.title||'YouTube').slice(0,500),artist:String(navigator.mediaSession?.metadata?.artist||'').slice(0,500),album:String(navigator.mediaSession?.metadata?.album||'').slice(0,500),playing:!v.paused,muted:!!muted(),liked:liked(),loop:!!v.loop,speed:Number.isFinite(v.playbackRate)?v.playbackRate:1,volume:vol(),position:Math.max(0,v.currentTime||0),duration:Number.isFinite(v.duration)?v.duration:null,actions:actions(),protocol:verifiable()?2:1,seeking:!!v.seeking,watchUrl:!!verifiedWatchTrack()};}
+  const dislikeButton=()=>{
+    if(!verifiable()||!document.querySelectorAll)return null;
+    const selector=location.hostname==='www.youtube.com'
+      ?'ytd-watch-metadata #segmented-dislike-button button, ytd-watch-metadata dislike-button-view-model button'
+      :'ytmusic-player-bar ytmusic-like-button-renderer button.dislike, ytmusic-player-bar ytmusic-like-button-renderer #button-shape-dislike button';
+    const buttons=Array.from(document.querySelectorAll(selector)).filter(b=>enabled(b)&&
+      b.isConnected&&b.getAttribute('aria-hidden')!=='true'&&b.getClientRects().length>0&&
+      ['true','false'].includes(b.getAttribute('aria-pressed')));
+    return buttons.length===1?buttons[0]:null;
+  };
+  const disliked=()=>{const b=dislikeButton();return b?b.getAttribute('aria-pressed')==='true':null;};
+  function actions(){const a=['play','pause','play_pause','set_volume','adjust_volume','set_mute','set_repeat','set_speed'];if(Number.isFinite(v.duration)&&v.duration>0)a.push('seek','adjust_seek');if(enabled(next())||!!upNext())a.push('next');if(enabled(prev())||hasSafePrev)a.push('prev');if(likeButton())a.push('set_like');if(dislikeButton())a.push('set_dislike');return a;}
+  if(!command){return {track,site:location.hostname==='music.youtube.com'?'ytm':'youtube',title:(navigator.mediaSession?.metadata?.title||document.title||'YouTube').slice(0,500),artist:String(navigator.mediaSession?.metadata?.artist||'').slice(0,500),album:String(navigator.mediaSession?.metadata?.album||'').slice(0,500),playing:!v.paused,muted:!!muted(),liked:liked(),disliked:disliked(),loop:!!v.loop,speed:Number.isFinite(v.playbackRate)?v.playbackRate:1,volume:vol(),position:Math.max(0,v.currentTime||0),duration:Number.isFinite(v.duration)?v.duration:null,actions:actions(),protocol:verifiable()?2:1,seeking:!!v.seeking,watchUrl:!!verifiedWatchTrack()};}
   return (async()=>{
     // Navigation must be stable even for local HUD commands without a TTL.
     // (The Remote Bot transition path already enforces this.)
@@ -83,6 +94,18 @@ function pageOp(command, prevVideoId){
         for(let i=0;i<16;i++){
           if(!verifiable()||getTrack()!==track||(Number.isFinite(command.expiresAt)&&Date.now()>=command.expiresAt))return 'rejected';
           if(liked()===a.liked)return 'acknowledged';
+          await new Promise(r=>setTimeout(r,60));
+        }
+        return 'error';
+      }
+      case 'set_dislike':{
+        if(typeof a.disliked!=='boolean'||!verifiable())return 'rejected';
+        const b=dislikeButton();if(!b)return 'unsupported';
+        if(disliked()===a.disliked)return 'acknowledged';
+        b.click();
+        for(let i=0;i<16;i++){
+          if(!verifiable()||getTrack()!==track||(Number.isFinite(command.expiresAt)&&Date.now()>=command.expiresAt))return 'rejected';
+          if(disliked()===a.disliked)return 'acknowledged';
           await new Promise(r=>setTimeout(r,60));
         }
         return 'error';
@@ -142,11 +165,11 @@ function genericPageOp(command) {
   // These selectors are candidates; unsupported/changed DOM exposes no capability.
   const siteSelectors={
     'open.spotify.com':{site:'spotify',next:'[data-testid="control-button-skip-forward"]',prev:'[data-testid="control-button-skip-back"]',like:'button[data-testid="control-button-heart"], button[data-testid="add-button"]'},
-    'www.deezer.com':{site:'deezer',next:'button[data-testid="next_track_button"]',prev:'button[data-testid="previous_track_button"]',like:'button[data-testid="favorite_track_button"]'},
+    'www.deezer.com':{site:'deezer',next:'button[data-testid="next_track_button"]',prev:'button[data-testid="previous_track_button"]',like:'button[data-testid="favorite_track_button"]',dislike:'button[data-testid="dislike_track_button"]'},
     'soundcloud.com':{site:'soundcloud',next:'.playControls__next',prev:'.playControls__prev',like:'.playControls__soundBadge .sc-button-like'},
-    'music.apple.com':{site:'apple',next:'button[data-testid="skip-forward"]',prev:'button[data-testid="skip-back"]',like:'button[data-testid="favorite-button"]'},
+    'music.apple.com':{site:'apple',next:'button[data-testid="skip-forward"]',prev:'button[data-testid="skip-back"]',like:'button[data-testid="favorite-button"]',dislike:'button[data-testid="dislike-button"]'},
     'www.twitch.tv':{site:'twitch',live:true},
-    'listen.tidal.com':{site:'tidal',next:'button[data-test="next"]',prev:'button[data-test="previous"]',like:'button[data-test="footer-favorite-button"]'},
+    'listen.tidal.com':{site:'tidal',next:'button[data-test="next"]',prev:'button[data-test="previous"]',like:'button[data-test="footer-favorite-button"]',dislike:'button[data-test="footer-block-button"]'},
   };
   const selectors=Object.hasOwn(siteSelectors,location.hostname)?siteSelectors[location.hostname]:null;
   const siteId=selectors?.site||'generic';
@@ -156,6 +179,7 @@ function genericPageOp(command) {
     next:'button[aria-label*="next" i], button[aria-label*="след" i], button[aria-label*="наступ" i]',
     prev:'button[aria-label*="previous" i], button[aria-label*="prev" i], button[aria-label*="пред" i], button[aria-label*="поперед" i]',
     like:'button[aria-label*="like" i][aria-pressed], button[aria-label*="favorite" i][aria-pressed], button[aria-label*="нравит" i][aria-pressed]',
+    dislike:'button[aria-label*="dislike" i][aria-pressed], button[aria-label*="don\'t recommend" i][aria-pressed], button[aria-label*="не нравит" i][aria-pressed], button[aria-label*="не подоба" i][aria-pressed]',
   };
   const pickVisibleBtn=(selector)=>{
     if(!selector)return null;
@@ -173,6 +197,10 @@ function genericPageOp(command) {
     const b=navButton('like');return b&&['true','false'].includes(b.getAttribute('aria-pressed'))?b:null;
   };
   const liked=()=>{const b=likeButton();return b?b.getAttribute('aria-pressed')==='true':null;};
+  const dislikeButton=()=>{
+    const b=navButton('dislike');return b&&['true','false'].includes(b.getAttribute('aria-pressed'))?b:null;
+  };
+  const disliked=()=>{const b=dislikeButton();return b?b.getAttribute('aria-pressed')==='true':null;};
   // Copy pixels only from an already-loaded, metadata-matched image. Tainted
   // canvases fail closed; no fetch to arbitrary artwork URLs, no URL forwarded.
   const readArtwork=()=>{
@@ -197,9 +225,9 @@ function genericPageOp(command) {
     }catch{return null;}
   };
   const seekable=()=>!isLiveStream()&&Number.isFinite(v.duration)&&v.duration>0&&v.duration<=864000&&v.seekable?.length>0;
-  const actions=()=>['play','pause','play_pause','set_volume','adjust_volume','set_mute','set_repeat','set_speed',...(seekable()?['seek','adjust_seek']:[]),...(['next','prev'].filter(a=>navButton(a))),...(likeButton()?['set_like']:[])];
+  const actions=()=>['play','pause','play_pause','set_volume','adjust_volume','set_mute','set_repeat','set_speed',...(seekable()?['seek','adjust_seek']:[]),...(['next','prev'].filter(a=>navButton(a))),...(likeButton()?['set_like']:[]),...(dislikeButton()?['set_dislike']:[])];
   const valid=()=>v.isConnected&&identity()===track&&(!Number.isFinite(command?.expiresAt)||Date.now()<command.expiresAt)&&pickMedia()===v;
-  if(!command)return {track,site:siteId,title:text(),artist:String(navigator.mediaSession?.metadata?.artist||'').slice(0,500),album:String(navigator.mediaSession?.metadata?.album||'').slice(0,500),playing:!v.paused&&!v.ended,muted:!!v.muted,liked:liked(),loop:!!v.loop,speed:Number.isFinite(v.playbackRate)?v.playbackRate:1,volume:Math.round(v.volume*100),position:Math.max(0,Math.min(864000,v.currentTime||0)),duration:Number.isFinite(v.duration)&&v.duration<=864000?v.duration:null,actions:actions(),protocol:adVisible()?1:2,seeking:!!v.seeking,watchUrl:false,artwork:readArtwork()};
+  if(!command)return {track,site:siteId,title:text(),artist:String(navigator.mediaSession?.metadata?.artist||'').slice(0,500),album:String(navigator.mediaSession?.metadata?.album||'').slice(0,500),playing:!v.paused&&!v.ended,muted:!!v.muted,liked:liked(),disliked:disliked(),loop:!!v.loop,speed:Number.isFinite(v.playbackRate)?v.playbackRate:1,volume:Math.round(v.volume*100),position:Math.max(0,Math.min(864000,v.currentTime||0)),duration:Number.isFinite(v.duration)&&v.duration<=864000?v.duration:null,actions:actions(),protocol:adVisible()?1:2,seeking:!!v.seeking,watchUrl:false,artwork:readArtwork()};
   return (async()=>{
     if(command.track!==track||!actions().includes(command.action)||!valid()||(command.require_verified===true&&adVisible()))return 'rejected';
     const a=command.args||{};const num=(n,min,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;
@@ -217,6 +245,18 @@ function genericPageOp(command) {
           for(let i=0;i<16;i++){
             if(!valid()||adVisible())return 'rejected';
             if(liked()===a.liked)return 'acknowledged';
+            await new Promise(r=>setTimeout(r,60));
+          }
+          return 'error';
+        }
+        case 'set_dislike':{
+          if(typeof a.disliked!=='boolean'||!valid()||adVisible())return 'rejected';
+          const b=dislikeButton();if(!b)return 'unsupported';
+          if(disliked()===a.disliked)return 'acknowledged';
+          b.click();
+          for(let i=0;i<16;i++){
+            if(!valid()||adVisible())return 'rejected';
+            if(disliked()===a.disliked)return 'acknowledged';
             await new Promise(r=>setTimeout(r,60));
           }
           return 'error';

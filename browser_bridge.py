@@ -7,7 +7,7 @@ from network_media.models import validate_command_args
 
 PORT = 51839
 TARGET = 'browser:paired-tab'
-ACTIONS = {'play','pause','play_pause','next','prev','seek','set_volume','set_mute','adjust_volume','adjust_seek','set_repeat','set_speed','set_like'}
+ACTIONS = {'play','pause','play_pause','next','prev','seek','set_volume','set_mute','adjust_volume','adjust_seek','set_repeat','set_speed','set_like','set_dislike'}
 READBACK_ACTIONS = frozenset(('play','pause','seek','set_volume','set_mute','set_repeat','set_speed'))
 VALID_SITES = frozenset(('youtube','ytm','spotify','deezer','soundcloud','yandex','apple','twitch','tidal','vk','generic'))
 
@@ -19,6 +19,7 @@ def readback_matches(command, state):
     if action in ('play','pause'):return state['playing'] is (action=='play')
     if action=='set_mute':return state['muted'] is args['is_muted']
     if action=='set_like':return state.get('liked') is args['liked']
+    if action=='set_dislike':return state.get('disliked') is args['disliked']
     if action=='set_repeat':return state.get('loop') is args['enabled']
     if action=='set_speed':return number(state.get('speed'),0.25,4.0) and abs(state['speed']-args['speed'])<=0.05
     if action=='set_volume':return abs(state['volume']-args['percent'])<=1
@@ -167,8 +168,9 @@ class Mailbox:
             # navigation when the paired page is ad-playing or cannot prove a
             # stable video identity (protocol 1). The Telegram path uses the
             # stricter submit_transition() with correlated destination readback.
-            if action in ('next','prev','seek','adjust_seek','set_like') and s.get('protocol')!=2: return False
+            if action in ('next','prev','seek','adjust_seek','set_like','set_dislike') and s.get('protocol')!=2: return False
             if action=='set_like' and type(s.get('liked')) is not bool:return False
+            if action=='set_dislike' and type(s.get('disliked')) is not bool:return False
             if self.clock() >= deadline: return False
             if guard is not None and (not guard() or action not in READBACK_ACTIONS or s.get('protocol')!=2):return False
             self.pending[cid]=dict(id=cid,owner=owner,action=action,args=dict(args),session=session,track=s['track'],deadline=min(deadline,self.clock()+4),sent=False,guard=guard,liveness=liveness)
@@ -281,6 +283,8 @@ class Mailbox:
             if type(s.get('claimVersion')) is int and s['claimVersion']==1:self.state['claimVersion']=1
             if type(s.get('liked')) is bool and s.get('protocol')==2:
                 self.state['liked']=s['liked']
+            if type(s.get('disliked')) is bool and s.get('protocol')==2:
+                self.state['disliked']=s['disliked']
             if isinstance(s.get('loop'), bool):
                 self.state['loop'] = s['loop']
             if number(s.get('speed'), 0.25, 4.0):
@@ -313,7 +317,7 @@ class Mailbox:
                         c.update(action='seek',args={'seconds':max(0,min(s['duration'],s['position']+delta))})
                     else:
                         self.pending.pop(c['id']);self.results[c['id']]=('unsupported',self.clock());return None
-                if c['action'] not in s['actions'] or (c['action'] in ('next','prev','seek','adjust_seek','set_like') and s.get('protocol')!=2) or (c['action']=='set_like' and type(s.get('liked')) is not bool):
+                if c['action'] not in s['actions'] or (c['action'] in ('next','prev','seek','adjust_seek','set_like','set_dislike') and s.get('protocol')!=2) or (c['action']=='set_like' and type(s.get('liked')) is not bool) or (c['action']=='set_dislike' and type(s.get('disliked')) is not bool):
                     self.pending.pop(c['id']);self.results[c['id']]=((('unsupported',None) if c.get('transition') else 'unsupported'),self.clock());return None
                 c['sent']=True
                 c['claim_required']=self.state.get('claimVersion')==1

@@ -312,6 +312,8 @@ class CustomHudPage(QWidget):
                 w = s
             elif kind == 'like':
                 w = self._make_icon_btn('like', ctrl._toggle_star, btn_css, 'Избранное', c['muted'], c['accent_sec'], bsz)
+            elif kind == 'dislike':
+                w = self._make_btn('👎', getattr(ctrl, '_toggle_dislike', lambda: None), btn_css + f'QPushButton{{font-size:{fp}pt;color:{c["muted"]};}}', 'Оценка 1★ / Дизлайк')
             elif kind == 'repeat':
                 w = self._make_icon_btn('repeat', ctrl._cycle_repeat, btn_css, 'Повтор', c['muted'], c['accent'], bsz)
             elif kind == 'ab_loop':
@@ -374,6 +376,7 @@ class CustomHudPage(QWidget):
         vol = state.get('vol')
         muted = bool(state.get('muted'))
         liked = bool(state.get('liked'))
+        disliked = bool(state.get('disliked'))
         repeat_mode = state.get('repeat_mode') or 'off'
         ab_state = state.get('ab_state') or 'off'
         ab_markers = state.get('ab_markers') or (None, None)
@@ -453,6 +456,12 @@ class CustomHudPage(QWidget):
                 self._set_btn_icon(w, 'liked' if liked else 'like', c['accent_sec'] if liked else c['muted'], c['accent_sec'])
                 if not editing:
                     self._apply_cap(w, bool(caps.get('like', False)), policy)
+            elif kind == 'dislike':
+                c = getattr(self, '_cached_colors', self._theme_colors())
+                col = c['danger'] if disliked else c['muted']
+                w.setStyleSheet(f'QPushButton{{background:{"rgba(247,118,142,0.18)" if disliked else "transparent"};border:none;border-radius:4px;color:{col};font-size:{_font_px_for_block(blk,10)}pt;}}QPushButton:hover{{background:rgba(255,255,255,0.12);}}')
+                if not editing:
+                    self._apply_cap(w, bool(caps.get('dislike', False)), policy)
             elif kind == 'repeat':
                 c = getattr(self, '_cached_colors', self._theme_colors())
                 col = c['accent_sec'] if repeat_mode == 'track' else (c['accent'] if repeat_mode == 'playlist' else c['muted'])

@@ -62,10 +62,11 @@ def format_artists(raw_artist: str) -> str:
 
 class HudStateView:
     def _apply_capability_visibility(self, star_ok, repeat_ok, speed_ok,
-                                     vol_ok=True, mute_ok=True, lyrics_ok=True, ab_ok=True):
+                                     vol_ok=True, mute_ok=True, lyrics_ok=True, ab_ok=True, dislike_ok=None):
+        eff_dislike = bool(star_ok) if dislike_ok is None else bool(dislike_ok)
         new_vis = (bool(star_ok), bool(repeat_ok), bool(speed_ok),
-                   bool(vol_ok), bool(mute_ok), bool(lyrics_ok), bool(ab_ok))
-        if getattr(self, '_cap_vis', (True, True, True, True, True, True, True)) == new_vis:
+                   bool(vol_ok), bool(mute_ok), bool(lyrics_ok), bool(ab_ok), eff_dislike)
+        if getattr(self, '_cap_vis', (True, True, True, True, True, True, True, True)) == new_vis:
             return
         self._cap_vis = new_vis
         w, h = self.width(), self.height()
@@ -392,6 +393,7 @@ class HudStateView:
         if watcher is not None:
             watcher.sync_target(None)
         self._feishin_remote_live = None
+        self._feishin_remote_rating_live = None
         snap = self.remote_mgr.last_snapshot
         dev = self.remote_mgr.active_device
         proto = dev.protocol.upper() if dev else 'NET'
@@ -556,6 +558,17 @@ class HudStateView:
             write_if_changed(b,'isEnabled','setEnabled',has_like)
             self._set_ui_tooltip(b,'Избранное')
         if hasattr(self,'tray_star_act'):self.tray_star_act.setVisible(has_like)
+        has_dislike=bool(ready and Capability.DISLIKE in snap.capabilities and type(getattr(snap,'disliked',None)) is bool)
+        self._dislike_identity=None
+        self._dislike_checked=False
+        self._disliked=bool(has_dislike and snap.disliked)
+        self._dislike_rating=1 if self._disliked else 0
+        self._update_dislike_btn()
+        for b in (getattr(self,'dislike_btn',None),getattr(self,'card_dislike_btn',None)):
+            if b is not None:
+                write_if_changed(b,'isEnabled','setEnabled',has_dislike)
+                self._set_ui_tooltip(b,'Дизлайк')
+        if hasattr(self,'tray_dislike_act'):self.tray_dislike_act.setVisible(has_dislike)
         has_repeat = bool(ready and Capability.REPEAT in snap.capabilities and snap.repeat_mode is not None)
         has_lyrics = bool(ready and dev and dev.protocol == 'browser' and snap.title)
         if hasattr(self, 'repeat_btn'):
@@ -615,6 +628,7 @@ class HudStateView:
                 'vol': vol_pct,
                 'muted': bool(getattr(snap, 'is_muted', False)),
                 'liked': bool(has_like and snap.liked),
+                'disliked': bool(has_dislike and snap.disliked),
                 'repeat_mode': snap.repeat_mode if has_repeat else 'off',
                 'speed': getattr(snap, 'playback_rate', None),
                 'ab_state': ab_ctrl.state if (ab_ctrl is not None and ab_ok) else 'off',
@@ -625,7 +639,7 @@ class HudStateView:
                 'caps': {
                     'play': has_play, 'prev': has_prev, 'next': has_next, 'seek': has_seek,
                     'vol': has_vol and vol_pct is not None, 'mute': has_mute,
-                    'like': has_like, 'repeat': has_repeat,
+                    'like': has_like, 'dislike': has_dislike, 'repeat': has_repeat,
                     'speed': has_speed,
                     'lyrics': has_lyrics,
                     'ab_loop': ab_ok,
@@ -701,6 +715,10 @@ class HudStateView:
             write_if_changed(star_s,'isEnabled','setEnabled',has_like)
             write_if_changed(star_s,'text','setText',self.star_btn.text())
             write_if_changed(star_s,'styleSheet','setStyleSheet',self.star_btn.styleSheet())
+        dislike_s=self._strip_extras.get('dislike')
+        if dislike_s is not None and hasattr(self,'dislike_btn'):
+            write_if_changed(dislike_s,'isEnabled','setEnabled',has_dislike)
+            write_if_changed(dislike_s,'styleSheet','setStyleSheet',self.dislike_btn.styleSheet())
         lyr_s=self._strip_extras.get('lyrics')
         if lyr_s is not None:
             write_if_changed(lyr_s,'isEnabled','setEnabled',has_lyrics)
@@ -725,7 +743,7 @@ class HudStateView:
         if hasattr(self, 'card_src_badge'): write_if_changed(self.card_src_badge, 'text', 'setText', badge_txt)
 
         vol_ok = bool(ready and has_vol and vol_pct is not None)
-        self._apply_capability_visibility(has_like, has_repeat, has_speed, vol_ok, has_mute, has_lyrics, ab_ok=ab_ok)
+        self._apply_capability_visibility(has_like, has_repeat, has_speed, vol_ok, has_mute, has_lyrics, ab_ok=ab_ok, dislike_ok=has_dislike)
 
         # Cast icon state styling
         c_conn = '#9ece6a' if (snap and snap.connection_state == ConnectionState.READY) else '#f7768e'
@@ -1038,9 +1056,12 @@ class HudStateView:
         if watcher is not None:
             watcher.sync_target(watch_port)
             live = watcher.snapshot(watch_port, mpv_state.get('metadata'), mpv_state.get('media-title')) if watch_port else None
+            rating_live = watcher.rating_snapshot(watch_port, mpv_state.get('metadata'), mpv_state.get('media-title')) if watch_port else None
         else:
             live = None
+            rating_live = None
         self._feishin_remote_live = live
+        self._feishin_remote_rating_live = rating_live
 
         # Album artwork: exact current source, preferred native cover, safe local fallback.
         covers = []
@@ -1293,9 +1314,17 @@ class HudStateView:
         nav_star_ok=bool(src=='feishin' and local_ready and song_id and NavidromeClient(self.cfg).configured)
         remote_star_ok=bool(src=='feishin' and local_ready and self.cfg.get('feishin_native_volume',False) and getattr(self,'_remote_star_song_id',None) and self._star_identity==identity)
         star_ok=bool(remote_star_ok or nav_star_ok)
+        remote_dislike_ok=bool(src=='feishin' and local_ready and self.cfg.get('feishin_native_volume',False) and getattr(self,'_remote_dislike_song_id',None) and getattr(self,'_dislike_identity',None)==identity)
+        dislike_ok=bool(remote_dislike_ok or nav_star_ok)
+        self._sync_dislike_state(identity)
         self._render_repeat_rate(repeat_ok, mode_repeat, speed_ok, rate)
         for b in (self.star_btn,self.card_star_btn):write_if_changed(b,'isEnabled','setEnabled',star_ok)
         if hasattr(self,'tray_star_act'):self.tray_star_act.setVisible(star_ok)
+        for b in (getattr(self,'dislike_btn',None),getattr(self,'card_dislike_btn',None)):
+            if b is not None:
+                write_if_changed(b,'isEnabled','setEnabled',dislike_ok)
+                self._set_ui_tooltip(b,'Оценка 1★ в Navidrome' if nav_star_ok and not remote_dislike_ok else 'Оценка 1★ / Дизлайк')
+        if hasattr(self,'tray_dislike_act'):self.tray_dislike_act.setVisible(dislike_ok)
         lyrics_ok = bool(raw_title and local_ready)
         for b in (self.lyrics_btn,self.card_lyrics_btn):write_if_changed(b,'isEnabled','setEnabled',lyrics_ok)
         for b in (self.star_btn,self.card_star_btn):self._set_ui_tooltip(b,'Лайк в Navidrome' if nav_star_ok and not remote_star_ok else 'Избранное')
@@ -1379,14 +1408,15 @@ class HudStateView:
                 for w in (self.vol_slider,self.card_vol_slider,self.mute_btn,self.card_mute_btn):write_if_changed(w,'isEnabled','setEnabled',False)
                 for w in (self.vol_lbl,self.card_vol_lbl):write_if_changed(w,'text','setText','—')
 
-        self._apply_capability_visibility(star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok, ab_ok=ab_ok)
+        self._apply_capability_visibility(star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok, ab_ok=ab_ok, dislike_ok=dislike_ok)
 
         if hasattr(self,'strip_vol_slider'):
             slider=self.card_vol_slider
             write_if_changed(self.strip_vol_slider, 'isEnabled', 'setEnabled', slider.isEnabled())
             if not self.strip_vol_slider.isSliderDown():slider_update(self.strip_vol_slider,100,slider.value())
             write_if_changed(self.strip_vol_slider, 'toolTip', 'setToolTip', slider.toolTip())
-            for name,source in (('star',self.star_btn),('repeat',self.repeat_btn),('lyrics',self.lyrics_btn),('speed',self.speed_btn),('mute',self.mute_btn)):
+            for name,source in (('star',self.star_btn),('dislike',getattr(self,'dislike_btn',None)),('repeat',self.repeat_btn),('lyrics',self.lyrics_btn),('speed',self.speed_btn),('mute',self.mute_btn)):
+                if source is None or name not in self._strip_extras:continue
                 b=self._strip_extras[name]
                 write_if_changed(b, 'isEnabled', 'setEnabled', source.isEnabled())
                 write_if_changed(b, 'text', 'setText', source.text() if name!='lyrics' else '≡')
@@ -1403,6 +1433,7 @@ class HudStateView:
                 'vol': v if 'v' in locals() else None,
                 'muted': bool(mute if src == 'feishin' else (is_muted if 'is_muted' in locals() else False)),
                 'liked': bool(getattr(self, '_starred', False)),
+                'disliked': bool(getattr(self, '_disliked', False)),
                 'repeat_mode': mode_repeat if repeat_ok else 'off',
                 'speed': rate if speed_ok else None,
                 'ab_state': ab_ctrl.state if (ab_ctrl is not None and ab_ok) else 'off',
@@ -1418,6 +1449,7 @@ class HudStateView:
                     'vol': bool(vol_ok),
                     'mute': bool(mute_ok),
                     'like': bool(star_ok),
+                    'dislike': bool(dislike_ok),
                     'repeat': bool(repeat_ok),
                     'speed': bool(speed_ok),
                     'lyrics': bool(lyrics_ok),

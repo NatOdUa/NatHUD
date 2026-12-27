@@ -1,10 +1,15 @@
 param(
-    [string]$Version = "2.31.3"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
 if (-not $env:NATHUD_QT_BINDING) { $env:NATHUD_QT_BINDING = "pyside6" }
 $Root = Split-Path -Parent $PSScriptRoot
+if (-not $Version) {
+    $rv = Get-Content (Join-Path $Root "recovery_version.py") -Raw -Encoding UTF8
+    if ($rv -match 'BUILD_ID\s*=\s*"([^"]+)"') { $Version = $Matches[1] }
+    else { throw "Could not detect BUILD_ID from recovery_version.py" }
+}
 Push-Location $Root
 try {
     Write-Host "=== 1. Running Python & JS Tests ===" -ForegroundColor Cyan

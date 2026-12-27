@@ -66,6 +66,12 @@ class HudSettings:
         self.tray_star_act = act_star
         act_star.setVisible(getattr(self,'_cap_vis',(False,False,False))[0])
         sub_play.addAction(act_star)
+        act_dislike = QAction("👎 Дизлайк (1★)", self)
+        act_dislike.triggered.connect(self._toggle_dislike)
+        self.tray_dislike_act = act_dislike
+        _cv = getattr(self, '_cap_vis', (False,))
+        act_dislike.setVisible(bool(_cv[7] if len(_cv) >= 8 else _cv[0]))
+        sub_play.addAction(act_dislike)
         sub_play.addSeparator()
         __import__('hud_actions').build_sleep_timer_submenu(self, sub_play)
 
@@ -593,6 +599,13 @@ class HudSettings:
         act_star.setVisible(getattr(self,'_cap_vis',(False,False,False))[0])
         act_star.triggered.connect(self._toggle_star)
         menu.addAction(act_star)
+
+        dislike_txt = "👎 Снять дизлайк (1★)" if getattr(self, '_disliked', False) else "👎 Дизлайк (1★)"
+        act_dislike = QAction(dislike_txt, menu)
+        _cv2 = getattr(self, '_cap_vis', (False,))
+        act_dislike.setVisible(bool(_cv2[7] if len(_cv2) >= 8 else _cv2[0]))
+        act_dislike.triggered.connect(self._toggle_dislike)
+        menu.addAction(act_dislike)
 
         # Repeat mode cycle
         rep_labels = {'off': '🔁 Повтор: Выкл', 'track': '🔂 Повтор: Трек', 'playlist': '🔁 Повтор: Очередь'}
@@ -1360,8 +1373,9 @@ class HudSettings:
         refresh_plugins_ui()
         # Direct settings for frequently accessed controls. Basic transport controls remain mandatory.
         button_checks={}
-        for label,key in [('Повтор','btn_visible_repeat'),('Повтор A–B','btn_visible_ab'),('Избранное','btn_visible_star'),('Текст песни','btn_visible_lyrics'),('Скорость','btn_visible_speed'),('Громкость','btn_visible_vol'),('Микшер громкости','btn_visible_mixer'),('Источник','btn_visible_source'),('Обложка','btn_visible_cover'),('Подсказка клавиш (?)','btn_visible_help')]:
-            button_checks[key]=check('Кнопки',label,key,True,lambda v,k=key:self._toggle_button_visible(k,v))
+        for label,key in [('Повтор','btn_visible_repeat'),('Повтор A–B','btn_visible_ab'),('Избранное','btn_visible_star'),('Дизлайк (1★)','btn_visible_dislike'),('Текст песни','btn_visible_lyrics'),('Скорость','btn_visible_speed'),('Громкость','btn_visible_vol'),('Микшер громкости','btn_visible_mixer'),('Источник','btn_visible_source'),('Обложка','btn_visible_cover'),('Подсказка клавиш (?)','btn_visible_help')]:
+            button_checks[key]=check('Кнопки',label,key,key!='btn_visible_dislike',lambda v,k=key:self._toggle_button_visible(k,v))
+        check('Кнопки','Авто-скип на след. трек при дизлайке','dislike_auto_skip',False)
         def sync_mixer_ui():
             mode=__import__('hud_actions').get_audio_mixer_mode(self.cfg)
             on=mode!='off'
@@ -1378,7 +1392,7 @@ class HudSettings:
             finally:widget.blockSignals(prev)
         def advanced_buttons():
             self._open_button_config_dialog()
-            for k,box in button_checks.items():sync_check(box,self.cfg.get(k,True))
+            for k,box in button_checks.items():sync_check(box,self.cfg.get(k,k!='btn_visible_dislike'))
         button=QPushButton('Расширенный редактор кнопок…');button.clicked.connect(advanced_buttons);forms['Кнопки'].addRow(button)
         menu_preset_cb=combo('Кнопки','Меню ПКМ','context_menu_preset',[('Компактное (по умолч.)','compact'),('Минимализм','minimal'),('Классическое (развёрнутое)','classic'),('Свой набор','custom')],'compact')
         def _open_menu_builder():

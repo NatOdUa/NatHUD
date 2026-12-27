@@ -296,7 +296,7 @@ def _collect_legacy_actions(legacy) -> dict[str, list]:
             buckets['opacity'].append(act)
         elif 'поверх всех окон' in t or 'зафиксировать' in t:
             buckets['locks'].append(act)
-        elif 'избранн' in t or 'повтор' in t:
+        elif 'избранн' in t or 'дизлайк' in t or 'повтор' in t:
             if act.isVisible():
                 buckets['like_repeat'].append(act)
         elif 'текст песни' in t:

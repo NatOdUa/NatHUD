@@ -41,7 +41,7 @@ class CommandQueue:
         now = self.clock()
         local = cmd.receipt is None
         adjustable = cmd.action in ('adjust_volume', 'adjust_seek')
-        absolute = cmd.action in ('set_volume', 'seek', 'set_speed', 'set_repeat', 'set_like')
+        absolute = cmd.action in ('set_volume', 'seek', 'set_speed', 'set_repeat', 'set_like', 'set_dislike')
         # Locally initiated gestures have a shorter queue lifetime than the
         # general remote SDK deadline. Preserve stricter caller deadlines.
         if local and (adjustable or absolute):

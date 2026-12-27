@@ -907,6 +907,7 @@ class NatButtonConfigDialog(QDialog):
             ("btn_visible_repeat", "🔁 Кнопка режима повтора (Repeat)", "Переключение: выкл / трек / плейлист"),
             ("btn_visible_ab", "🔁 Кнопка повтора A–B", "Цикл отрезка внутри трека или видео"),
             ("btn_visible_star", "⭐ Кнопка избранного (Лайк)", "Лайк в активном плеере или отметка трека"),
+            ("btn_visible_dislike", "👎 Дизлайк / Оценка 1★", "Оценка 1★ в Feishin/Navidrome или дизлайк в YouTube / YTM / Deezer"),
             ("btn_visible_lyrics", "📜 Кнопка текста песни", "Вызов окна с текстом и субтитрами"),
             ("btn_visible_speed", "⚡ Кнопка скорости воспроизведения", "Вызов панели смены скорости 0.5x–2.0x"),
             ("btn_visible_vol", "🔊 Ползунок и процент громкости", "Горизонтальный слайдер звука"),
@@ -921,7 +922,7 @@ class NatButtonConfigDialog(QDialog):
             row.setSpacing(1)
             cb = QCheckBox(self.ui(text))
             cb.setStyleSheet("font-size: 11px; color: #ffffff; border: none; background: transparent;")
-            val = self.cfg.get(key, False if key == 'show_cube_corner_buttons' else True)
+            val = self.cfg.get(key, False if key in ('show_cube_corner_buttons', 'btn_visible_dislike') else True)
             cb.setChecked(val)
             cb.stateChanged.connect(self._on_checkbox_changed)
             self.checkboxes[key] = cb

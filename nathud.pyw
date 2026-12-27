@@ -344,7 +344,7 @@ DEFAULT_CONFIG = {
     "ctrl_mouse_nav": True, "ctrl_middle_mute": True, "middle_drag_move": True, "middle_click_source": True, "middle_click_action": "source", "left_click_action": "off", "right_click_action": "menu", "mouse_xbtn_nav": True, "context_menu_preset": "compact", "context_menu_items": {}, "context_menu_order": [], "context_menu_smart_active": True,
     "shift_wheel_seek": True, "invert_wheel_seek": False, "ctrl_wheel_opacity": True, "ctrl_alt_wheel_source": True,
     "playback_speed": 1.0, "ui_preset": "balanced",
-    "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_lyrics": True,
+    "btn_visible_repeat": True, "btn_visible_ab": True, "btn_visible_star": True, "btn_visible_dislike": False, "dislike_auto_skip": False, "btn_visible_lyrics": True,
     "btn_visible_speed": True, "btn_visible_vol": True, "btn_visible_cover": True, "btn_visible_source": True, "btn_visible_help": True,
     "shortcuts_opacity": 0.96, "shortcuts_scale": 100, "shortcuts_size": None, "shortcuts_pos": None, "shortcuts_pinned": False,
     "audio_mixer_enabled": True, "btn_visible_mixer": True, "mixer_preset": "flyout", "mixer_opacity": 0.96, "mixer_sizes": {},
@@ -776,6 +776,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._live_resize_timer.timeout.connect(self._flush_live_resize)
         self._current_song_id = None
         self._starred = False; self._star_job = SingleFlight()
+        self._disliked = False; self._dislike_rating = 0; self._feishin_remote_rating_live = None
         self._feishin_remote_watcher = _feishin_remote_watcher; self._feishin_remote_live = None
         self._star_identity = None; self._star_checked = False; self._star_retry_after = 0.0
         self._repeat_mode = 'off' # 'off', 'track', 'playlist'
@@ -1551,6 +1552,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         elif act == 'toggle_mixer': self._toggle_audio_mixer()
         elif act == 'cycle_audio_device': self._cycle_audio_device()
         elif act == 'toggle_mic_mute': __import__('hud_actions').toggle_mic_mute(self)
+        elif act == 'toggle_dislike': self._toggle_dislike()
 
     def _command_source(self):
         return command_source(getattr(self,'media_source','auto'),getattr(self,'_active_source','feishin'))
@@ -3072,7 +3074,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             'play_btn', 'card_play_btn', 'cube_play_btn', 'strip_play_btn',
             'next_btn', 'card_next_btn', 'cube_next_btn', 'strip_next_btn',
             'prev_btn', 'card_prev_btn', 'cube_prev_btn', 'strip_prev_btn',
-            'star_btn', 'card_star_btn', 'repeat_btn', 'lyrics_btn', 'cast_btn', 'card_cast_btn', 'card_repeat_btn', 'card_lyrics_btn', 'speed_btn', 'card_speed_btn', 'mute_btn', 'card_mute_btn'
+            'star_btn', 'card_star_btn', 'dislike_btn', 'card_dislike_btn', 'repeat_btn', 'lyrics_btn', 'cast_btn', 'card_cast_btn', 'card_repeat_btn', 'card_lyrics_btn', 'speed_btn', 'card_speed_btn', 'mute_btn', 'card_mute_btn'
         ):
             if hasattr(self, btn_name):
                 getattr(self, btn_name).setEnabled(True)
@@ -3435,6 +3437,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
             'btn_visible_repeat': 'Повтор',
             'btn_visible_ab': 'Повтор A–B',
             'btn_visible_star': 'Избранное',
+            'btn_visible_dislike': 'Дизлайк (1★)',
             'btn_visible_lyrics': 'Текст',
             'btn_visible_speed': 'Скорость',
             'btn_visible_vol': 'Звук',
@@ -3770,6 +3773,10 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
 
 
     # ── Star / Like Logic ─────────────────────────────────────────────────────
+
+    def _toggle_dislike(self): __import__('hud_actions').toggle_dislike(self)
+    def _sync_dislike_state(self, identity): __import__('hud_actions').sync_dislike_state(self, identity)
+    def _update_dislike_btn(self): __import__('hud_actions').update_dislike_btn(self)
 
     def _toggle_star(self):
         if hasattr(self, 'remote_mgr') and self.remote_mgr.is_remote_active:

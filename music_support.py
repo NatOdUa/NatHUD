@@ -224,6 +224,26 @@ class NavidromeClient:
     def set_starred(self, song_id, enable):
         return bool(song_id and self._api('star' if enable else 'unstar', id=song_id) is not None)
 
+    def rating(self, song_id):
+        if not song_id:
+            return None
+        data = self._api('getSong', id=song_id)
+        song = data.get('song') if data else None
+        if not isinstance(song, dict) or song.get('id') != song_id:
+            return None
+        rv = song.get('userRating')
+        if rv is None:
+            return 0
+        if isinstance(rv, bool) or not isinstance(rv, (int, float)):
+            return None
+        n = int(rv)
+        return n if 0 <= n <= 5 else None
+
+    def set_rating(self, song_id, rating):
+        if type(rating) is not int or not 0 <= rating <= 5:
+            return False
+        return bool(song_id and self._api('setRating', id=song_id, rating=rating) is not None)
+
     def unique_song(self, title, artist, album=None, duration=None):
         # Never mutate a first/fuzzy search result: title + artist must both match.
         if not normalized(title) or not normalized(artist):
@@ -358,3 +378,24 @@ def toggle_confirmed_star(client, song_id, title, artist, album=None, duration=N
     # API status ok does not establish actual stored state. Never retry mutation blindly.
     actual = client.starred(song_id)
     return actual if actual is (not old) else None
+
+
+def toggle_confirmed_dislike(client, song_id, title, artist, album=None, duration=None,
+                             valid=lambda: True, unstar_on_dislike=True):
+    if not valid():
+        return None
+    if not song_id:
+        song_id = client.unique_song(title, artist, album, duration)
+    if not song_id:
+        return None
+    old = client.rating(song_id)
+    if old is None or not valid():
+        return None
+    desired = 0 if old == 1 else 1
+    if not client.set_rating(song_id, desired):
+        return None
+    if desired == 1 and unstar_on_dislike and valid():
+        if client.starred(song_id) is True:
+            client.set_starred(song_id, False)
+    actual = client.rating(song_id)
+    return actual if actual == desired else None

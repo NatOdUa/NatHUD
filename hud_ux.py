@@ -82,12 +82,14 @@ def strip_extras(width,height,cfg,reserved_w=0):
     budget=strip_budget(width,height)
     remaining=budget.seek_width(width)-int(reserved_w)-100
     selected=[]
-    for name,size in (('vol',64),('star',budget.side_w),('repeat',budget.side_w),('ab',24),('lyrics',budget.side_w),('speed',36),('mixer',budget.side_w),('mute',budget.side_w)):
+    for name,size in (('vol',64),('star',budget.side_w),('dislike',budget.side_w),('repeat',budget.side_w),('ab',24),('lyrics',budget.side_w),('speed',36),('mixer',budget.side_w),('mute',budget.side_w)):
         cost=size+budget.gap
         if name=='mute':
             allowed=cfg.get('btn_visible_vol',True) and cfg.get('btn_visible_mute',True)
         elif name=='ab':
             allowed=bool(cfg.get('btn_visible_ab',False))
+        elif name=='dislike':
+            allowed=bool(cfg.get('btn_visible_dislike',False))
         elif name=='mixer':
             allowed=cfg.get('audio_mixer_enabled',False) and cfg.get('btn_visible_mixer',True)
         else:
@@ -110,8 +112,8 @@ def card_controls_budget(available, cfg):
     Prefer smaller, usable controls over arbitrarily hiding lyrics/repeat at
     width breakpoints. All dimensions are in Qt logical px.
     """
-    candidates = tuple(n for n in ('repeat','star','lyrics')
-                       if cfg.get('btn_visible_'+n,True))
+    candidates = tuple(n for n in ('repeat','star','dislike','lyrics')
+                       if cfg.get('btn_visible_'+n, False if n=='dislike' else True))
     for side,play,gap in ((26,44,8),(24,36,4),(22,32,3),(20,28,2)):
         if (2+len(candidates))*side+play+(2+len(candidates))*gap <= available:
             return CardControls(gap,side,play,candidates)

@@ -90,6 +90,8 @@ def main():
                         for en, eb in player._strip_extras.items():
                             if en == 'mixer' and not player.cfg.get('audio_mixer_enabled', False):
                                 assert not eb.isVisible(), (en, 'expected hidden when mixer disabled')
+                            elif en == 'dislike' and not player.cfg.get('btn_visible_dislike', False):
+                                assert not eb.isVisible(), (en, 'expected hidden when dislike disabled')
                             elif w >= 838:
                                 buttons.append((en, eb))
                             elif eb.isVisible():

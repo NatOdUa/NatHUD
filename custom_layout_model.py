@@ -49,6 +49,7 @@ BLOCK_CATALOG: dict[str, BlockSpec] = {
     'vol_slider':   BlockSpec('vol_slider',   'audio',    80, 14, 36, 10, 'Ползунок громкости'),
     'vol_pct':      BlockSpec('vol_pct',      'audio',    36, 16, 24, 12, 'Громкость %', 8),
     'like':         BlockSpec('like',         'extra',    24, 22, 16, 16, 'Лайк', 10),
+    'dislike':      BlockSpec('dislike',      'extra',    24, 22, 16, 16, 'Дизлайк (1★)', 10),
     'repeat':       BlockSpec('repeat',       'extra',    24, 22, 16, 16, 'Повтор', 10),
     'ab_loop':      BlockSpec('ab_loop',      'extra',    32, 22, 24, 16, 'Повтор A–B', 8),
     'speed':        BlockSpec('speed',        'extra',    38, 22, 26, 16, 'Скорость', 8),

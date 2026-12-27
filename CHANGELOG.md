@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.33.0] - 2026-12-27
+
+### Added
+- **Opt-In Dislike / 1★ Rating Button (`👎`) (`feishin_remote.py`, `native_volume_pool.py`, `music_support.py`, `hud_actions.py`, `hud_layouts.py`, `hud_custom_layout.py`):**
+  - **Feishin Remote WebSocket (`:4333`):** Sends and confirms native `event: "rating"` (`1` or `0` to clear), listens to live `rating` broadcasts via `FeishinRemoteWatcher.rating_snapshot()`, and clears `userFavorite` when rating `1★`.
+  - **Navidrome / Subsonic REST API:** Fallback via `/rest/setRating` and `/rest/getSong` (`userRating`) with confirmed state readback and automatic unstar when rating `1★`.
+  - **Browser Extension (`worker.js`, `browser_bridge.py`, `network_media/adapters/browser.py`):** Adds `Capability.DISLIKE` / `set_dislike` (`protocol == 2` + strict `bool` guard) for **YouTube**, **YouTube Music**, **Deezer**, **Apple Music**, and **Tidal**.
+  - **Off by default (`btn_visible_dislike: False`):** Enable in **Settings → Buttons**, Advanced Button Editor, or Custom Layout Builder. Automatically hides when the active player does not support rating/dislike (e.g., plain Windows SMTC).
+  - **Optional Auto-Skip (`dislike_auto_skip: False`):** Automatically skips to the next track after a confirmed `1★` / dislike.
+  - **Global Hotkey Slot (`toggle_dislike`):** Assignable in **Settings → Hotkeys** and mirrored in the `?` cheatsheet.
+- **Scoop Bucket & Release Tooling (`packaging/build_release.ps1`, `NatOdUa/scoop-bucket`):** `build_release.ps1` now auto-reads `BUILD_ID` from `recovery_version.py`; `bucket/nathud.json` published to `NatOdUa/scoop-bucket`.
+
 ## [2.32.0] - 2026-12-27
 
 ### Added

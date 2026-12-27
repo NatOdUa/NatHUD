@@ -43,6 +43,7 @@ class Capability:
     SPEED = "speed"
     REPEAT = "repeat"
     LIKE = "like"
+    DISLIKE = "dislike"
     METADATA = "metadata"
     ARTWORK = "artwork"
 
@@ -125,6 +126,7 @@ class MediaSnapshot:
     is_muted: Optional[bool] = None
     repeat_mode: Optional[str] = None       # 'off', 'track', 'playlist'
     liked: Optional[bool] = None
+    disliked: Optional[bool] = None
     capabilities: FrozenSet[str] = field(default_factory=frozenset)
     timestamp: float = field(default_factory=time.monotonic)
     is_stale: bool = False
@@ -239,6 +241,11 @@ def validate_command_args(action: str, args: Dict[str, Any]) -> Optional[str]:
     elif action == "set_like":
         if type(args.get("liked")) is not bool:
             return "Invalid liked: must be a strict boolean"
+        return None
+
+    elif action == "set_dislike":
+        if type(args.get("disliked")) is not bool:
+            return "Invalid disliked: must be a strict boolean"
         return None
 
     elif action == "set_repeat":

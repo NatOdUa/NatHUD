@@ -311,6 +311,13 @@ class HudLayouts:
         self.card_star_btn.clicked.connect(self._toggle_star)
         ctrls_c.addWidget(self.card_star_btn)
 
+        self.card_dislike_btn = QPushButton("👎")
+        self.card_dislike_btn.setFixedSize(26, 26)
+        self.card_dislike_btn.setStyleSheet("QPushButton { background: transparent; color: #565f89; font-size: 12px; border-radius: 6px; }")
+        self._set_ui_tooltip(self.card_dislike_btn, "Оценка 1★ / Дизлайк")
+        self.card_dislike_btn.clicked.connect(self._toggle_dislike)
+        ctrls_c.addWidget(self.card_dislike_btn)
+
         self.card_lyrics_btn = QPushButton("📜")
         self.card_lyrics_btn.setFixedSize(26, 26)
         self.card_lyrics_btn.setStyleSheet("QPushButton { background: transparent; color: #565f89; font-size: 12px; }")
@@ -531,6 +538,7 @@ class HudLayouts:
         self._strip_extras={}
         for name,text,handler,tip in (
             ('star','☆',self._toggle_star,'Избранное'),
+            ('dislike','👎',self._toggle_dislike,'Дизлайк (1★)'),
             ('repeat','🔁',self._cycle_repeat,'Повтор'),
             ('ab','A·B',self._cycle_ab_loop,'Повтор A–B: Выкл'),
             ('lyrics','≡',self._toggle_lyrics,'Текст песни'),
@@ -607,16 +615,20 @@ class HudLayouts:
 
     def _layout_cfg(self):
         lcfg = dict(self.cfg)
-        cap = getattr(self, '_cap_vis', (True, True, True, True, True, True, True))
-        if len(cap) >= 7:
-            star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok, ab_ok = cap[:7]
+        cap = getattr(self, '_cap_vis', (True, True, True, True, True, True, True, True))
+        if len(cap) >= 8:
+            star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok, ab_ok, dislike_ok = cap[:8]
+        elif len(cap) == 7:
+            star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok, ab_ok = cap
+            dislike_ok = star_ok
         elif len(cap) == 6:
             star_ok, repeat_ok, speed_ok, vol_ok, mute_ok, lyrics_ok = cap
-            ab_ok = True
+            ab_ok = True; dislike_ok = star_ok
         else:
             star_ok, repeat_ok, speed_ok = cap
-            vol_ok = mute_ok = lyrics_ok = ab_ok = True
+            vol_ok = mute_ok = lyrics_ok = ab_ok = True; dislike_ok = star_ok
         lcfg['btn_visible_star'] = bool(lcfg.get('btn_visible_star', True) and star_ok)
+        lcfg['btn_visible_dislike'] = bool(lcfg.get('btn_visible_dislike', False) and dislike_ok)
         lcfg['btn_visible_repeat'] = bool(lcfg.get('btn_visible_repeat', True) and repeat_ok)
         lcfg['btn_visible_speed'] = bool(lcfg.get('btn_visible_speed', True) and speed_ok)
         lcfg['btn_visible_vol'] = bool(lcfg.get('btn_visible_vol', True) and vol_ok)
@@ -767,7 +779,7 @@ class HudLayouts:
             button.setIconSize(QSize(icon,icon))
         self.card_play_btn.setFixedSize(budget.play,30)
         self.card_play_btn.setIconSize(QSize(16,16))
-        for name in ('repeat','star','lyrics'):
+        for name in ('repeat','star','dislike','lyrics'):
             button=getattr(self,'card_'+name+'_btn')
             button.setFixedSize(budget.side,26)
             button.setVisible(name in budget.extras)
@@ -850,6 +862,7 @@ class HudLayouts:
         # Priority order when squeezed: Speed -> Lyrics -> Repeat -> Star
         allow_repeat = lcfg.get('btn_visible_repeat', True)
         allow_star = lcfg.get('btn_visible_star', True)
+        allow_dislike = lcfg.get('btn_visible_dislike', False)
         allow_lyrics = lcfg.get('btn_visible_lyrics', True)
         allow_speed = lcfg.get('btn_visible_speed', True)
         allow_ab = lcfg.get('btn_visible_ab', True)
@@ -865,6 +878,8 @@ class HudLayouts:
             self.lyrics_btn.setVisible(allow_lyrics and w >= 275 and not is_compact_h)
         if hasattr(self, 'repeat_btn'):
             self.repeat_btn.setVisible(allow_repeat and w >= 250 and not is_compact_h)
+        if hasattr(self, 'dislike_btn'):
+            self.dislike_btn.setVisible(allow_dislike and w >= 245 and not is_compact_h)
         if hasattr(self, 'star_btn'):
             self.star_btn.setVisible(allow_star and w >= 240 and not is_compact_h)
 
@@ -1229,6 +1244,14 @@ class HudLayouts:
         self._set_ui_tooltip(self.star_btn,"Лайк в Navidrome")
         self.star_btn.clicked.connect(self._toggle_star)
         ctrl_box.addWidget(self.star_btn)
+
+        # Dislike / 1-star Rating Button (opt-in)
+        self.dislike_btn = QPushButton("👎")
+        self.dislike_btn.setProperty("class", "CtrlBtn")
+        self.dislike_btn.setFixedSize(22, 20)
+        self._set_ui_tooltip(self.dislike_btn,"Оценка 1★ / Дизлайк")
+        self.dislike_btn.clicked.connect(self._toggle_dislike)
+        ctrl_box.addWidget(self.dislike_btn)
 
         self.lyrics_btn = QPushButton("📜")
         self.lyrics_btn.setProperty("class", "CtrlBtn")

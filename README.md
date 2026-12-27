@@ -105,17 +105,21 @@ Keep `nathud-nmh.exe` and `browser_extension/` (`v1.0.0`) next to NatHUD (includ
 ## Installation
 
 ### Option 1 — Windows Installer *(Recommended)*
-1. Download **`NatHUD_Setup_v2.32.0.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
+1. Download **`NatHUD_Setup_v2.33.0.exe`** from [Releases](https://github.com/NatOdUa/NatHUD/releases).
 2. Run the installer (user-scope, no admin required).
 3. Choose optional **Desktop shortcut** and **Launch at Windows startup**.
 4. The `browser_extension/` folder and `nathud-nmh.exe` are placed right in `%LOCALAPPDATA%\Programs\NatHUD\`.
 
 ### Option 2 — Portable ZIP *(Zero Installation)*
-1. Download **`NatHUD-v2.32.0-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
+1. Download **`NatHUD-v2.33.0-win64-portable.zip`** from [Releases](https://github.com/NatOdUa/NatHUD/releases) and extract anywhere.
 2. Run **`START_NATHUD.cmd`** (uses `%APPDATA%\NatHUD\config.json`, or portable `config.json` beside `NatHUD.exe`).
 
-### Option 3 — Package Managers *(Manifests Included)*
-Manifests for Scoop and WinGet live in [`packaging/scoop/nathud.json`](packaging/scoop/nathud.json) and [`packaging/winget/NatOdUa.NatHUD.yaml`](packaging/winget/NatOdUa.NatHUD.yaml).
+### Option 3 — Scoop & WinGet
+```powershell
+scoop bucket add nat https://github.com/NatOdUa/scoop-bucket
+scoop install nathud
+```
+Manifests live in [`packaging/scoop/nathud.json`](packaging/scoop/nathud.json) and [`packaging/winget/NatOdUa.NatHUD.yaml`](packaging/winget/NatOdUa.NatHUD.yaml).
 
 ### Option 4 — Run From Source
 ```powershell

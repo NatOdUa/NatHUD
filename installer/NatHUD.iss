@@ -1,5 +1,5 @@
 #define MyAppName "NatHUD"
-#define MyAppVersion "2.32.0"
+#define MyAppVersion "2.33.0"
 #define MyAppPublisher "NAT (nertyog)"
 #define MyAppURL "https://github.com/NatOdUa/NatHUD"
 #define MyAppExeName "NatHUD.exe"

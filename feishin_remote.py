@@ -158,6 +158,11 @@ class FeishinRemoteSession:
             song=self.state.get('song')
             if isinstance(song,dict) and value.get('id')==song.get('id') and isinstance(value.get('favorite'),bool):
                 song=dict(song); song['userFavorite']=value['favorite']; self.state['song']=song
+        elif event=='rating' and isinstance(value,dict) and self.state:
+            song=self.state.get('song')
+            rv=value.get('rating')
+            if isinstance(song,dict) and value.get('id')==song.get('id') and not isinstance(rv,bool) and isinstance(rv,(int,float)):
+                song=dict(song); song['userRating']=int(rv); self.state['song']=song
         elif event in ('volume','position','song','playback','repeat','shuffle') and self.state:
             self.state['status' if event=='playback' else event]=value
         return data
@@ -169,6 +174,11 @@ class FeishinRemoteSession:
         if not isinstance(song_id,str) or not song_id.strip() or not isinstance(favorite,bool):
             raise ValueError('invalid favorite payload')
         await self.ws.send_json({'event':'favorite','id':song_id,'favorite':favorite});return 'sent'
+    async def send_rating(self,song_id,rating):
+        if not self.ws or self.ws.closed or not self.state: raise RuntimeError('not ready')
+        if not isinstance(song_id,str) or not song_id.strip() or type(rating) is not int or not 0<=rating<=5:
+            raise ValueError('invalid rating payload')
+        await self.ws.send_json({'event':'rating','id':song_id,'rating':rating});return 'sent'
     async def close(self):
         self.state={}
         ws,self.ws=self.ws,None
@@ -408,6 +418,107 @@ def feishin_remote_toggle_favorite(port, expected_song_id, desired_favorite, met
                         s2 = data.get('song')
                         if isinstance(s2, dict) and s2.get('id') == expected_song_id and s2.get('userFavorite') is desired_favorite:
                             return desired_favorite
+            return None
+        finally:
+            await session.close()
+
+    try:
+        return asyncio.run(_toggle())
+    except Exception:
+        return None
+
+
+def _normalize_rating(val):
+    if val is None:
+        return 0
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    n = int(val)
+    return n if 0 <= n <= 5 else None
+
+
+def feishin_remote_rating_state(port, metadata, media_title, *, username='', password='', session_factory=FeishinRemoteSession):
+    """Read (song_id, userRating) from localhost Feishin Remote when track matches."""
+    import socket
+    port_num = int(port or 4333)
+    if isinstance(port, bool) or not 1 <= port_num <= 65535:
+        return None
+    try:
+        with socket.create_connection(('127.0.0.1', port_num), timeout=0.05):
+            pass
+    except OSError:
+        return None
+
+    async def _read():
+        session = session_factory(port_num, username, password)
+        try:
+            state = await session.connect()
+            if not isinstance(state, dict):
+                return None
+            song = state.get('song')
+            if not isinstance(song, dict):
+                return None
+            song_id = song.get('id')
+            rating = _normalize_rating(song.get('userRating'))
+            if not isinstance(song_id, str) or not song_id.strip() or rating is None:
+                return None
+            if not native_song_matches(state, metadata, media_title):
+                return None
+            return song_id, rating
+        finally:
+            await session.close()
+
+    try:
+        return asyncio.run(_read())
+    except Exception:
+        return None
+
+
+def feishin_remote_toggle_dislike(port, expected_song_id, desired_rating, metadata, media_title,
+                                  valid=lambda: True, *, clear_favorite=False, username='', password='',
+                                  confirm_timeout=2.5, session_factory=FeishinRemoteSession):
+    """Set rating (0 or 1) via Feishin Remote and wait for matching broadcast confirmation."""
+    import socket
+    port_num = int(port or 4333)
+    if (isinstance(port, bool) or not 1 <= port_num <= 65535
+            or not isinstance(expected_song_id, str) or not expected_song_id.strip()
+            or type(desired_rating) is not int or desired_rating not in (0, 1) or not valid()):
+        return None
+    try:
+        with socket.create_connection(('127.0.0.1', port_num), timeout=0.05):
+            pass
+    except OSError:
+        return None
+
+    async def _toggle():
+        session = session_factory(port_num, username, password)
+        try:
+            state = await session.connect()
+            if not valid() or not isinstance(state, dict):
+                return None
+            song = state.get('song')
+            if not isinstance(song, dict) or song.get('id') != expected_song_id:
+                return None
+            if not native_song_matches(state, metadata, media_title):
+                return None
+            await session.send_rating(expected_song_id, desired_rating)
+            if clear_favorite and desired_rating == 1 and song.get('userFavorite') is True:
+                await session.send_favorite(expected_song_id, False)
+            async with asyncio.timeout(confirm_timeout):
+                while valid():
+                    msg = await session.receive()
+                    if not isinstance(msg, dict):
+                        continue
+                    ev = msg.get('event')
+                    data = msg.get('data')
+                    if ev == 'rating' and isinstance(data, dict):
+                        rv = _normalize_rating(data.get('rating'))
+                        if data.get('id') == expected_song_id and rv == desired_rating:
+                            return desired_rating
+                    elif ev == 'state' and isinstance(data, dict):
+                        s2 = data.get('song')
+                        if isinstance(s2, dict) and s2.get('id') == expected_song_id and _normalize_rating(s2.get('userRating')) == desired_rating:
+                            return desired_rating
             return None
         finally:
             await session.close()

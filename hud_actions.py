@@ -217,7 +217,7 @@ def build_network_media_submenu(self, parent_menu):
 def apply_ui_preset(self, preset_key, save_config_fn):
     self.cfg['ui_preset'] = preset_key
     if preset_key == 'must_have':
-        for k in ('btn_visible_repeat', 'btn_visible_ab', 'btn_visible_star', 'btn_visible_lyrics', 'btn_visible_speed', 'btn_visible_source', 'show_cube_corner_buttons'):
+        for k in ('btn_visible_repeat', 'btn_visible_ab', 'btn_visible_star', 'btn_visible_dislike', 'btn_visible_lyrics', 'btn_visible_speed', 'btn_visible_source', 'show_cube_corner_buttons'):
             self.cfg[k] = False
         self.cfg['btn_visible_vol'] = True
         self.cfg['btn_visible_cover'] = True
@@ -225,6 +225,7 @@ def apply_ui_preset(self, preset_key, save_config_fn):
     elif preset_key in ('balanced', 'full'):
         for k in ('btn_visible_repeat', 'btn_visible_ab', 'btn_visible_star', 'btn_visible_lyrics', 'btn_visible_speed', 'btn_visible_source', 'btn_visible_vol', 'btn_visible_cover'):
             self.cfg[k] = True
+        self.cfg['btn_visible_dislike'] = (preset_key == 'full')
         self.cfg['show_cube_corner_buttons'] = False
         self._show_toast("🎯 Пресет: Адаптивный баланс" if preset_key == 'balanced' else "🎛 Пресет: Все кнопки")
     save_config_fn(self.cfg)
@@ -1200,6 +1201,171 @@ def add_smtc_ignore_menu_actions(self, menu):
             sub.addAction(name, _restore)
         sub.addSeparator()
         sub.addAction(tr('Очистить список'), lambda: (set_smtc_ignored_apps(self, []), self._show_toast(tr('Список очищен'))))
+
+
+def toggle_dislike(self):
+    """Toggle 1-star rating / dislike via active browser target, Feishin Remote, or Navidrome."""
+    from music_support import SingleFlight, NavidromeClient, toggle_confirmed_dislike
+    from feishin_remote import feishin_remote_toggle_dislike
+    from network_media.models import Capability, Command, ConnectionState
+    if hasattr(self, 'remote_mgr') and self.remote_mgr.is_remote_active:
+        snap = self.remote_mgr.last_snapshot
+        if (snap and snap.connection_state == ConnectionState.READY and not snap.is_stale
+                and Capability.DISLIKE in snap.capabilities and type(snap.disliked) is bool):
+            self.remote_mgr.dispatch(Command(
+                target_id=snap.target_id, action='set_dislike',
+                args={'disliked': not snap.disliked},
+                generation=snap.generation, session_id=snap.session_id,
+            ))
+        return
+    identity = getattr(self, '_dislike_identity', None) or getattr(self, '_star_identity', None)
+    if self._command_source() != 'feishin' or not identity or identity[0] != 'feishin' or not self._local_target_key():
+        return
+    job = getattr(self, '_dislike_job', None)
+    if job is None:
+        job = SingleFlight()
+        self._dislike_job = job
+    cur_rating = int(getattr(self, '_dislike_rating', 1 if getattr(self, '_disliked', False) else 0) or 0)
+    desired = 0 if cur_rating == 1 else 1
+    remote_id = getattr(self, '_remote_dislike_song_id', None) or getattr(self, '_remote_star_song_id', None)
+    if remote_id and self.cfg.get('feishin_native_volume', False):
+        if job.busy:
+            self._show_toast("👎 Запрос уже выполняется")
+            return
+        epoch = self._local_nav_epoch
+        valid = lambda: self._local_nav_epoch == epoch and getattr(self, '_dislike_identity', None) == identity
+        meta, mt = getattr(self, '_feishin_remote_star_meta', (None, ''))
+        job.submit(
+            ('toggle_remote', identity), feishin_remote_toggle_dislike,
+            int(self.cfg.get('feishin_remote_port', 4333)), remote_id, desired, meta, mt, valid,
+            clear_favorite=True,
+        )
+        return
+    client = NavidromeClient(dict(self.cfg))
+    if not identity or not client.configured:
+        self._show_toast("👎 Настройте Navidrome или выберите трек")
+        return
+    if job.busy:
+        self._show_toast("👎 Запрос уже выполняется")
+        return
+    src, _app_id, song_id, title, artist, _, _, album, duration = identity
+    if src == 'feishin' and not song_id:
+        self._show_toast("👎 Трек не связан с настроенным Navidrome")
+        return
+    epoch = self._local_nav_epoch
+    valid = lambda: self._local_nav_epoch == epoch and getattr(self, '_dislike_identity', None) == identity
+    if job.submit(('toggle', identity), toggle_confirmed_dislike, client, song_id, title, artist, album, duration, valid, True):
+        self._show_toast("👎 Синхронизация оценки 1★...")
+
+
+def _apply_dislike_success(self, rating_val: int, *, show_toast: bool = True, auto_skip: bool = False):
+    disliked = (int(rating_val or 0) == 1)
+    self._dislike_rating = int(rating_val or 0)
+    self._disliked = disliked
+    if disliked and getattr(self, '_starred', False):
+        self._starred = False
+        if hasattr(self, '_update_star_btn'):
+            self._update_star_btn()
+    if show_toast:
+        self._show_toast("👎 Оценка 1★ (дизлайк)" if disliked else "👎 Дизлайк снят")
+    if disliked and auto_skip and self.cfg.get('dislike_auto_skip', False):
+        try:
+            from qt_compat.QtCore import QTimer
+            QTimer.singleShot(150, self._on_next_clicked)
+        except Exception:
+            self._on_next_clicked()
+
+
+def sync_dislike_state(self, identity):
+    """Synchronize 1-star/dislike state from live Feishin WS watcher or Navidrome."""
+    import time
+    from music_support import SingleFlight, NavidromeClient
+    from feishin_remote import feishin_remote_rating_state
+    job = getattr(self, '_dislike_job', None)
+    if job is None:
+        job = SingleFlight()
+        self._dislike_job = job
+    if identity != getattr(self, '_dislike_identity', None):
+        self._dislike_identity = identity
+        self._disliked = False
+        self._dislike_rating = 0
+        self._dislike_checked = False
+        self._remote_dislike_tried = False
+        self._remote_dislike_song_id = None
+        self._dislike_retry_after = 0.0
+    result = job.take()
+    if result is not None:
+        (operation, result_identity), value = result
+        if result_identity == identity:
+            if operation == 'check_remote':
+                if isinstance(value, tuple) and len(value) == 2:
+                    self._remote_dislike_song_id = value[0]
+                    self._dislike_rating = int(value[1] or 0)
+                    self._disliked = (self._dislike_rating == 1)
+                    self._dislike_checked = True
+                else:
+                    self._remote_dislike_song_id = None
+                    self._remote_dislike_tried = True
+                    if not NavidromeClient(self.cfg).configured:
+                        self._dislike_retry_after = time.monotonic() + 15
+            elif value is not None:
+                self._dislike_checked = True
+                if operation in ('toggle', 'toggle_remote'):
+                    _apply_dislike_success(self, int(value), show_toast=True, auto_skip=True)
+                else:
+                    self._dislike_rating = int(value)
+                    self._disliked = (self._dislike_rating == 1)
+            else:
+                self._dislike_retry_after = time.monotonic() + 15
+                if operation == 'toggle_remote':
+                    self._show_toast("Команда не подтверждена")
+                elif operation == 'toggle':
+                    self._show_toast("👎 Не удалось подтвердить оценку 1★")
+    live = getattr(self, '_feishin_remote_rating_live', None)
+    if live and not job.busy and identity and identity[0] == 'feishin':
+        self._remote_dislike_song_id = live[0]
+        self._dislike_rating = int(live[1] or 0)
+        self._disliked = (self._dislike_rating == 1)
+        self._dislike_checked = True
+    if identity and identity[0] == 'feishin' and not getattr(self, '_dislike_checked', False) and time.monotonic() >= getattr(self, '_dislike_retry_after', 0.0):
+        if self.cfg.get('feishin_native_volume', False) and getattr(self, '_feishin_remote_star_binding', False) and not getattr(self, '_remote_dislike_tried', False):
+            meta, mt = getattr(self, '_feishin_remote_star_meta', (None, ''))
+            job.submit(('check_remote', identity), feishin_remote_rating_state, int(self.cfg.get('feishin_remote_port', 4333)), meta, mt)
+        elif identity[2]:
+            client = NavidromeClient(dict(self.cfg))
+            if client.configured:
+                job.submit(('check', identity), client.rating, identity[2])
+    update_dislike_btn(self)
+
+
+def update_dislike_btn(self):
+    """Update visual style of dislike button across Wide, Card, Strip, and tray."""
+    from ui_locale import localize_property
+    disliked = bool(getattr(self, '_disliked', False))
+    theme = getattr(self, 'current_theme', {}) or {}
+    red = theme.get('accent_danger', '#f7768e')
+    muted = theme.get('text_muted', '#565f89')
+    col = red if disliked else muted
+    bg_card = 'rgba(247, 118, 142, 0.16)' if disliked else 'transparent'
+    if hasattr(self, 'dislike_btn'):
+        style = f'QPushButton {{ color: {col}; font-size: 11px; }}'
+        if self.dislike_btn.styleSheet() != style:
+            self.dislike_btn.setStyleSheet(style)
+    if hasattr(self, 'card_dislike_btn'):
+        style = f'QPushButton {{ background: {bg_card}; color: {col}; font-size: 12px; border-radius: 6px; }}'
+        if self.card_dislike_btn.styleSheet() != style:
+            self.card_dislike_btn.setStyleSheet(style)
+    strip_btn = (getattr(self, '_strip_extras', None) or {}).get('dislike')
+    if strip_btn is not None:
+        style = f'QPushButton {{ color: {col}; font-size: 11px; }}'
+        if strip_btn.styleSheet() != style:
+            strip_btn.setStyleSheet(style)
+    if hasattr(self, 'tray_dislike_act'):
+        source = "👎 Снять дизлайк (1★)" if disliked else "👎 Дизлайк (1★)"
+        if self.tray_dislike_act.property('_nathud_l10n_source_text') != source:
+            self.tray_dislike_act.setText(source)
+            if hasattr(self, 'ui'):
+                localize_property(self.tray_dislike_act, 'text', self.tray_dislike_act.text, self.tray_dislike_act.setText, self.ui)
 
 
 def sync_effective_theme_state(self):

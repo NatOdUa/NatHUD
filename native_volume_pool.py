@@ -234,6 +234,33 @@ class FeishinRemoteWatcher:
         img = song.get('imageUrl') if isinstance(song.get('imageUrl'), str) else ''
         return sid, bool(fav), img
 
+    def rating_snapshot(self, port, metadata, media_title):
+        if not port:
+            return None
+        with self.lock:
+            target = self._target
+            state = dict(self._state) if isinstance(self._state, dict) else None
+        if target is None or target[0] != int(port) or state is None:
+            return None
+        if not native_song_matches(state, metadata, media_title):
+            return None
+        song = state.get('song')
+        if not isinstance(song, dict):
+            return None
+        sid = song.get('id')
+        if not isinstance(sid, str) or not sid.strip():
+            return None
+        rv = song.get('userRating')
+        if rv is None:
+            rating = 0
+        elif isinstance(rv, bool) or not isinstance(rv, (int, float)):
+            return None
+        else:
+            rating = int(rv)
+            if not 0 <= rating <= 5:
+                return None
+        return sid, rating
+
     async def _sleep_or_wake(self, delay):
         if self._wake.is_set():
             return
