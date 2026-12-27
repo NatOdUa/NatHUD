@@ -186,6 +186,54 @@ class TestV233Dislike(unittest.TestCase):
         self.assertNotIn('dislike', strip_extras(480, 48, {}))
         self.assertIn('dislike', strip_extras(480, 48, {'btn_visible_dislike': True}))
 
+    def test_hud_actions_toggle_and_sync_dislike_with_singleflight(self):
+        import time
+        import hud_actions
+        from music_support import SingleFlight
+
+        toasts = []
+        star_updates = []
+        captured = {}
+
+        class _DummyHud:
+            def __init__(self):
+                self.cfg = {'feishin_native_volume': True, 'feishin_remote_port': 4333, 'dislike_auto_skip': False}
+                self._dislike_identity = ('feishin', 'feishin', '', 'Song', 'Artist', '', '', 'Album', 120)
+                self._star_identity = self._dislike_identity
+                self._remote_dislike_song_id = 's-remote-1'
+                self._remote_star_song_id = 's-remote-1'
+                self._feishin_remote_star_meta = ({'title': 'Song'}, 'Song')
+                self._feishin_remote_star_binding = True
+                self._local_nav_epoch = 1
+                self._starred = True
+                self._disliked = False
+                self._dislike_rating = 0
+                self._dislike_checked = True
+                self._dislike_job = SingleFlight()
+            def _command_source(self): return 'feishin'
+            def _local_target_key(self): return ('mpv', '\\\\.\\pipe\\mpv', 'http://x', 1)
+            def _show_toast(self, msg): toasts.append(msg)
+            def _update_star_btn(self): star_updates.append(self._starred)
+
+        def _fake_remote_toggle(port, song_id, desired, meta, mt, valid, *, clear_favorite=False):
+            captured.update(port=port, song_id=song_id, desired=desired, clear_favorite=clear_favorite)
+            return desired
+
+        hud = _DummyHud()
+        with patch('feishin_remote.feishin_remote_toggle_dislike', side_effect=_fake_remote_toggle):
+            hud_actions.toggle_dislike(hud)
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                hud_actions.sync_dislike_state(hud, hud._dislike_identity)
+                if hud._disliked:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(captured, {'port': 4333, 'song_id': 's-remote-1', 'desired': 1, 'clear_favorite': True})
+        self.assertTrue(hud._disliked)
+        self.assertFalse(hud._starred)
+        self.assertEqual(star_updates, [False])
+        self.assertTrue(any('1★' in t for t in toasts))
+
     def test_invariants_lines_hud_settings_and_no_ru_flag(self):
         main_src = (ROOT / 'nathud.pyw').read_text(encoding='utf-8')
         self.assertLess(len(main_src.splitlines()), 4100)

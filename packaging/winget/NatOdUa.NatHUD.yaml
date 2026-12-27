@@ -23,6 +23,6 @@ Installers:
     InstallerType: inno
     Scope: user
     InstallerUrl: https://github.com/NatOdUa/NatHUD/releases/download/v2.33.0/NatHUD_Setup_v2.33.0.exe
-    InstallerSha256: FF1E3D26BDFCDF979BA2837F9F7AA75D856E862AC3B3681B64B0ECC8DC819776
+    InstallerSha256: FC87CE03D370107642DCEA605C36F43B907298EC26DD9147EA561F7D8BF24912
 ManifestType: singleton
 ManifestVersion: 1.6.0

@@ -1221,6 +1221,7 @@ def toggle_dislike(self):
     identity = getattr(self, '_dislike_identity', None) or getattr(self, '_star_identity', None)
     if self._command_source() != 'feishin' or not identity or identity[0] != 'feishin' or not self._local_target_key():
         return
+    self._dislike_identity = identity
     job = getattr(self, '_dislike_job', None)
     if job is None:
         job = SingleFlight()
@@ -1235,10 +1236,10 @@ def toggle_dislike(self):
         epoch = self._local_nav_epoch
         valid = lambda: self._local_nav_epoch == epoch and getattr(self, '_dislike_identity', None) == identity
         meta, mt = getattr(self, '_feishin_remote_star_meta', (None, ''))
+        port = int(self.cfg.get('feishin_remote_port', 4333))
         job.submit(
-            ('toggle_remote', identity), feishin_remote_toggle_dislike,
-            int(self.cfg.get('feishin_remote_port', 4333)), remote_id, desired, meta, mt, valid,
-            clear_favorite=True,
+            ('toggle_remote', identity),
+            lambda: feishin_remote_toggle_dislike(port, remote_id, desired, meta, mt, valid, clear_favorite=True),
         )
         return
     client = NavidromeClient(dict(self.cfg))
