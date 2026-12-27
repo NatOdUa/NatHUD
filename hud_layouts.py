@@ -117,6 +117,23 @@ class HudLayouts:
         self.card_mixer_btn.customContextMenuRequested.connect(lambda p: __import__('hud_actions').show_mixer_button_menu(self, self.card_mixer_btn.mapToGlobal(p)))
         top_bar.addWidget(self.card_mixer_btn)
 
+        self.card_menu_btn = QPushButton("⚙")
+        self.card_menu_btn.setFixedSize(18, 18)
+        self._set_ui_tooltip(self.card_menu_btn, "Меню и настройки (Shift+ПКМ)")
+        self.card_menu_btn.setStyleSheet("""
+            QPushButton {
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 4px; color: #a9b1d6; font-size: 10px;
+            }
+            QPushButton:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+        """)
+        self.card_menu_btn.clicked.connect(lambda: __import__('hud_actions').open_hud_menu_from_button(self, self.card_menu_btn))
+        self.card_menu_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.card_menu_btn.customContextMenuRequested.connect(lambda _p: __import__('hud_actions').open_hud_menu_from_button(self, self.card_menu_btn))
+        self.card_menu_btn.setVisible(False)
+        top_bar.addWidget(self.card_menu_btn)
+
         self.card_pin_btn = QPushButton("📌" if self.pinned else "📍")
         self.card_pin_btn.setFixedSize(18, 18)
         self.card_pin_btn.clicked.connect(self._toggle_pin)
@@ -397,6 +414,16 @@ class HudLayouts:
         self.strip_time_lbl.mouseReleaseEvent = self.mouseReleaseEvent
         r1.addWidget(self.strip_time_lbl)
 
+        self.strip_menu_btn = QPushButton("⚙")
+        self.strip_menu_btn.setProperty("class", "TitleBtn")
+        self.strip_menu_btn.setFixedSize(14, 14)
+        self._set_ui_tooltip(self.strip_menu_btn, "Меню и настройки (Shift+ПКМ)")
+        self.strip_menu_btn.clicked.connect(lambda: __import__('hud_actions').open_hud_menu_from_button(self, self.strip_menu_btn))
+        self.strip_menu_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.strip_menu_btn.customContextMenuRequested.connect(lambda _p: __import__('hud_actions').open_hud_menu_from_button(self, self.strip_menu_btn))
+        self.strip_menu_btn.setVisible(False)
+        r1.addWidget(self.strip_menu_btn)
+
         self.strip_pin_btn = QPushButton("📌" if self.pinned else "📍")
         self.strip_pin_btn.setProperty("class", "TitleBtn")
         self.strip_pin_btn.setFixedSize(14, 14)
@@ -602,6 +629,9 @@ class HudLayouts:
         self.strip_icon_lbl.setFixedSize(budget.top_h, budget.top_h)
         self.strip_icon_lbl.setVisible(cover_sz == 0 and budget.show_source and self.cfg.get('btn_visible_source', True))
         self.strip_time_lbl.setVisible(budget.show_time)
+        show_rmb_menu_btn = (self.cfg.get('right_click_action', 'menu') == 'next') and w >= 110
+        self.strip_menu_btn.setVisible(show_rmb_menu_btn)
+        self.strip_menu_btn.setFixedSize(budget.top_h, budget.top_h)
         self.strip_pin_btn.setVisible(budget.show_utilities and not in_tb_widget)
         self.strip_cls_btn.setVisible(budget.show_utilities and not in_tb_widget)
         self.strip_pin_btn.setFixedSize(budget.top_h, budget.top_h)
@@ -649,6 +679,7 @@ class HudLayouts:
         self.card_lyric_preview.setFixedHeight(22)
         badge_w = min(112 if w >= 235 else 92, max(64, QFontMetrics(self.card_src_badge.font()).horizontalAdvance(self.card_src_badge.text()) + 18))
         self.card_src_badge.setFixedSize(badge_w, 18)
+        self.card_menu_btn.setVisible(self.cfg.get('right_click_action', 'menu') == 'next' and w >= 180)
         self.card_pin_btn.setVisible(w>=220)
         self.card_cube_btn.setVisible(w>=235)
         # 2. Lyrics visibility
@@ -808,6 +839,7 @@ class HudLayouts:
             if hasattr(self, 'next_btn'): self.next_btn.setFixedSize(24, 22)
 
         # The entire header and control row reserve space for the essentials.
+        self.wide_menu_btn.setVisible(self.cfg.get('right_click_action', 'menu') == 'next' and w >= 160)
         for name in ('pin_btn','cube_btn','wide_cls_btn'):
             getattr(self,name).setVisible(w>=160)
         seek_available=w-10-2*math.ceil(self.get_effective_border_width(w,h))-4-(self.cover_lbl.width()+8 if not self.cover_lbl.isHidden() else 0)
@@ -926,6 +958,16 @@ class HudLayouts:
         self.meta_lbl.mouseReleaseEvent = self.mouseReleaseEvent
         self.meta_lbl.mouseDoubleClickEvent = self.mouseDoubleClickEvent
         header.addWidget(self.meta_lbl)
+
+        self.wide_menu_btn = QPushButton("⚙")
+        self.wide_menu_btn.setProperty("class", "TitleBtn")
+        self.wide_menu_btn.setFixedSize(16, 16)
+        self._set_ui_tooltip(self.wide_menu_btn, "Меню и настройки (Shift+ПКМ)")
+        self.wide_menu_btn.clicked.connect(lambda: __import__('hud_actions').open_hud_menu_from_button(self, self.wide_menu_btn))
+        self.wide_menu_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.wide_menu_btn.customContextMenuRequested.connect(lambda _p: __import__('hud_actions').open_hud_menu_from_button(self, self.wide_menu_btn))
+        self.wide_menu_btn.setVisible(False)
+        header.addWidget(self.wide_menu_btn)
 
         # Pin Button (Tactile visual toggle)
         self.pin_btn = QPushButton("📌" if self.pinned else "📍")

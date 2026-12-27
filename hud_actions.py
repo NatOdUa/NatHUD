@@ -868,6 +868,14 @@ def should_right_click_next(self, mods) -> bool:
     return self.cfg.get('right_click_action', 'menu') == 'next' and mods == Qt.KeyboardModifier.NoModifier
 
 
+def open_hud_menu_from_button(self, btn):
+    from qt_compat.QtCore import QPoint
+    menu = __import__('hud_context_menu').build_hud_context_menu(self, support_cb=self._open_support_dialog)
+    pos = btn.mapToGlobal(QPoint(0, btn.height()))
+    menu.exec(pos)
+    menu.deleteLater()
+
+
 def add_follow_taskbar_menu_action(self, menu, save_config_fn):
     import sys
     act = menu.addAction('Скрывать без панели задач (игры / фуллскрин)')

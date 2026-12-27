@@ -2314,6 +2314,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._gesture_button = btn; return True
             if btn == Qt.MouseButton.RightButton and not has_ctrl:
                 self._suppress_next_context_menu = False
+                if mods == Qt.KeyboardModifier.ShiftModifier:
+                    return False
                 if __import__('hud_actions').should_right_click_next(self, mods) and (not hasattr(obj, 'contextMenuPolicy') or obj.contextMenuPolicy() != Qt.ContextMenuPolicy.CustomContextMenu):
                     self._suppress_next_context_menu = True; self._gesture_button = btn; self._on_next_clicked(); return True
 
@@ -2405,6 +2407,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 return
             if __import__('hud_actions').handle_left_press(self, e): return
         elif e.button() == Qt.MouseButton.RightButton:
+            self._suppress_next_context_menu = False
             if has_ctrl and self.cfg.get('ctrl_mouse_nav', True):
                 self._suppress_next_context_menu = True; self._on_next_clicked(); e.accept(); return
             if __import__('hud_actions').should_right_click_next(self, mods):

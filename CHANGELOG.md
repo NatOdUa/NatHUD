@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.31.5] - 2026-12-27
+
+### Fixed & Added
+- **Fixed `Shift + RMB` Context Menu When `right_click_action = "next"` (`nathud.pyw`):** `eventFilter` previously swallowed `Shift + RightButton` as a generic modifier gesture and set `_suppress_next_context_menu = True`, blocking the context menu. `Shift + RMB` now cleanly opens the HUD menu while plain `RMB` and `Ctrl + RMB` still skip to the next track.
+- **Dedicated `⚙` Menu Button in RMB-Next Mode (`hud_actions.py`, `hud_layouts.py`):** Added a compact `⚙` button (`strip_menu_btn`, `wide_menu_btn`, `card_menu_btn`) that appears automatically whenever `right_click_action == "next"` (including Windows taskbar widget mode where pin/close are hidden). Both LMB and RMB on `⚙` open the full HUD context menu and settings. Translated across all 12 languages (`853` exact keys, `0` RU flags).
+
 ## [2.31.4] - 2026-12-27
 
 ### Added

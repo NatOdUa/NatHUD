@@ -318,6 +318,7 @@ Feishin: точная сессия недоступна|Feishin: exact session u
 Стандарт (перенос окна)|Default (drag window)
 Меню настроек (стандарт)|Settings menu (default)
 Следующий трек (меню: Shift+ПКМ / трей)|Next track (menu: Shift+RMB / tray)
+Меню и настройки (Shift+ПКМ)|Menu and settings (Shift+RMB)
 Тайминги и всплывающие подсказки|Timings and popups
 Сообщения и тосты (мс)|Messages and toasts (ms)
 Плашка громкости у HUD (мс)|HUD volume badge (ms)

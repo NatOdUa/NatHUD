@@ -357,6 +357,137 @@ class TestV230MouseAndTimings(unittest.TestCase):
         self.assertFalse(hud_actions.handle_left_release(c, _Ev(200 + dist, 200, buttons=Qt.MouseButton.NoButton)))
         c._on_prev_clicked.assert_not_called()
 
+    def test_shift_right_click_opens_context_menu_and_gear_button_tracks_mode(self):
+        from unittest.mock import patch
+        from qt_compat.QtCore import QEvent, QPoint, QPointF, Qt
+        from qt_compat.QtGui import QContextMenuEvent, QMouseEvent
+        from qt_compat.QtWidgets import QApplication, QPushButton
+        import hud_layouts
+        import hud_theme
+        import nathud
+
+        app = QApplication.instance() or QApplication([])
+
+        # 1. Verify eventFilter lets Shift+RMB open ContextMenu while plain RMB and Ctrl+RMB skip track
+        def _fake_hud(rmb_action='next'):
+            from qt_compat.QtWidgets import QWidget
+            obj = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+            QWidget.__init__(obj)
+            obj.cfg = {'right_click_action': rmb_action, 'ctrl_mouse_nav': True, 'ctrl_middle_mute': True, 'middle_drag_move': True}
+            obj._suppress_next_context_menu = False
+            obj._gesture_button = None
+            obj._on_next_clicked = Mock()
+            obj._on_prev_clicked = Mock()
+            obj._toggle_mute = Mock()
+            return obj
+
+        target = QPushButton()
+        # Shift+RMB -> must NOT skip track, must NOT suppress ContextMenu
+        h = _fake_hud('next')
+        ev_shift = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(50, 50), Qt.MouseButton.RightButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.ShiftModifier)
+        self.assertFalse(h.eventFilter(target, ev_shift))
+        self.assertFalse(h._suppress_next_context_menu)
+        h._on_next_clicked.assert_not_called()
+        ev_ctx = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(5, 5), QPoint(50, 50), Qt.KeyboardModifier.ShiftModifier)
+        self.assertFalse(h.eventFilter(target, ev_ctx))
+
+        # Plain RMB when right_click_action == 'next' -> skips track & suppresses ContextMenu
+        h2 = _fake_hud('next')
+        ev_plain = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(50, 50), Qt.MouseButton.RightButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier)
+        self.assertTrue(h2.eventFilter(target, ev_plain))
+        self.assertTrue(h2._suppress_next_context_menu)
+        h2._on_next_clicked.assert_called_once()
+        ev_ctx2 = QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(5, 5), QPoint(50, 50), Qt.KeyboardModifier.NoModifier)
+        self.assertTrue(h2.eventFilter(target, ev_ctx2))
+        self.assertFalse(h2._suppress_next_context_menu)
+
+        # Ctrl+RMB -> skips track & suppresses ContextMenu
+        h3 = _fake_hud('next')
+        ev_ctrl = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(5, 5), QPointF(50, 50), Qt.MouseButton.RightButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.ControlModifier)
+        self.assertTrue(h3.eventFilter(target, ev_ctrl))
+        self.assertTrue(h3._suppress_next_context_menu)
+        h3._on_next_clicked.assert_called_once()
+
+        # 2. Verify open_hud_menu_from_button builds and execs context menu below button
+        fake_menu = NS(exec=Mock(), deleteLater=Mock())
+        btn = QPushButton()
+        btn.resize(16, 16)
+        fake_owner = NS(_open_support_dialog=Mock())
+        with patch('hud_context_menu.build_hud_context_menu', return_value=fake_menu) as m_build:
+            hud_actions.open_hud_menu_from_button(fake_owner, btn)
+        m_build.assert_called_once()
+        fake_menu.exec.assert_called_once()
+        fake_menu.deleteLater.assert_called_once()
+
+        # 3. Verify gear button visibility in Strip, Wide, Card
+        w = nathud.NatHUDWindow.__new__(nathud.NatHUDWindow)
+        w.cfg = {'right_click_action': 'menu', 'taskbar_widget_side': 'off', 'btn_visible_source': True, 'show_cover_art': False, 'btn_visible_cover': True}
+        w.pinned = True
+        w.lock_size = False
+        w.current_theme = dict(hud_theme.THEMES['tokyo_night'])
+        w.ui = lambda s: s
+        w._set_ui_tooltip = lambda _w, _t: None
+        w._on_prev_clicked = Mock()
+        w._toggle_play_pause = Mock()
+        w._on_next_clicked = Mock()
+        w._toggle_pin = Mock()
+        w._on_close_clicked = Mock()
+        w._toggle_cube_mode = Mock()
+        w._toggle_audio_mixer = Mock()
+        w._toggle_star = Mock()
+        w._cycle_repeat = Mock()
+        w._cycle_ab_loop = Mock()
+        w._clear_ab_loop = Mock()
+        w._toggle_lyrics = Mock()
+        w._open_speed_popup = Mock()
+        w._toggle_mute = Mock()
+        w._begin_seek_drag = Mock()
+        w._on_strip_seek_released = Mock()
+        w._begin_volume_drag = Mock()
+        w._on_vol_released = Mock()
+        w._format_seek_hover_time = lambda _v: '0:00'
+        w._cycle_active_source = Mock()
+        w._show_sessions_menu = Mock()
+        w._show_target_menu = Mock()
+        w._toggle_show_cover = Mock()
+        w._update_pin_style = Mock()
+        w._taskbar_widget_active = lambda: False
+        w.get_effective_border_width = lambda _w, _h: 1.0
+        w._open_support_dialog = Mock()
+        w._default_cover_pixmap = nathud.create_default_cover_pixmap(44, 6)
+        w.icon_prev = nathud.QIcon()
+        w.icon_play = nathud.QIcon()
+        w.icon_next = nathud.QIcon()
+        w.icon_mute = nathud.QIcon()
+        w.icon_unmute = nathud.QIcon()
+        from qt_compat.QtWidgets import QWidget
+        QWidget.__init__(w)
+        w._build_ui()
+        w._refresh_card_style = lambda force=False: None
+        w.resize(340, 95)
+        w._update_strip_responsive_layout(340, 48)
+        w._update_responsive_layout(340, 95)
+        w._update_card_responsive_layout(210, 350)
+        self.assertTrue(w.strip_menu_btn.isHidden())
+        self.assertTrue(w.wide_menu_btn.isHidden())
+        self.assertTrue(w.card_menu_btn.isHidden())
+
+        w.cfg['right_click_action'] = 'next'
+        w._update_strip_responsive_layout(340, 48)
+        w._update_responsive_layout(340, 95)
+        w._update_card_responsive_layout(210, 350)
+        self.assertFalse(w.strip_menu_btn.isHidden())
+        self.assertFalse(w.wide_menu_btn.isHidden())
+        self.assertFalse(w.card_menu_btn.isHidden())
+        # Also visible in Taskbar mode even when pin/close are hidden
+        w._taskbar_widget_active = lambda: True
+        w._update_strip_responsive_layout(340, 48)
+        self.assertFalse(w.strip_menu_btn.isHidden())
+        self.assertTrue(w.strip_pin_btn.isHidden())
+        self.assertTrue(w.strip_cls_btn.isHidden())
+        w.deleteLater()
+        app.processEvents()
+
     def test_timings_clamping_and_live_tooltip_update(self):
         import config_support
         import hud_geometry
@@ -398,6 +529,7 @@ class TestV230MouseAndTimings(unittest.TestCase):
             'Стандарт (перенос окна)',
             'Меню настроек (стандарт)',
             'Следующий трек (меню: Shift+ПКМ / трей)',
+            'Меню и настройки (Shift+ПКМ)',
             'Тайминги и всплывающие подсказки',
             'Сообщения и тосты (мс)',
             'Плашка громкости у HUD (мс)',

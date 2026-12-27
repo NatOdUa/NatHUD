@@ -4183,6 +4183,17 @@ EXTENDED = {
         '次の曲（メニュー：Shift+右クリック / トレイ）',
         '다음 곡(메뉴: Shift+우클릭 / 트레이)',
     ),
+    'Меню и настройки (Shift+ПКМ)': (
+        'Menü und Einstellungen (Umschalt+Rechtsklick)',
+        'Menú y ajustes (Mayús+clic der.)',
+        'Menu et réglages (Maj+clic droit)',
+        'Menu i ustawienia (Shift+PPM)',
+        'Menu e configurações (Shift+clique dir.)',
+        'Menü ve ayarlar (Shift+sağ tık)',
+        '菜单和设置（Shift+右键）',
+        'メニューと設定（Shift+右クリック）',
+        '메뉴 및 설정(Shift+우클릭)',
+    ),
     'Тайминги и всплывающие подсказки': (
         'Zeitverhalten und Popups',
         'Tiempos y ventanas emergentes',
