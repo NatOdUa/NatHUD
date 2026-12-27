@@ -75,8 +75,8 @@
 
 ## Установка и запуск
 
-1. **Установщик Windows:** скачай `NatHUD_Setup_v2.31.6.exe` из [Releases](https://github.com/NatOdUa/NatHUD/releases) — установит `NatHUD.exe`, `nathud-nmh.exe`, папку `browser_extension/`, ярлыки и при желании автозапуск с Windows.
-2. **Portable-версия:** распакуй `NatHUD-v2.31.6-win64-portable.zip` и запускай `START_NATHUD.cmd` (профиль в `%APPDATA%\NatHUD\config.json`).
+1. **Установщик Windows:** скачай `NatHUD_Setup_v2.31.7.exe` из [Releases](https://github.com/NatOdUa/NatHUD/releases) — установит `NatHUD.exe`, `nathud-nmh.exe`, папку `browser_extension/`, ярлыки и при желании автозапуск с Windows.
+2. **Portable-версия:** распакуй `NatHUD-v2.31.7-win64-portable.zip` и запускай `START_NATHUD.cmd` (профиль в `%APPDATA%\NatHUD\config.json`).
 3. **Из исходников:**
    ```powershell
    git clone https://github.com/NatOdUa/NatHUD.git
@@ -103,7 +103,7 @@ python tools/audit_ui_locales.py
 python tools/check_recovery_source.py --require-all
 python -m unittest discover -s tests -p "test_*.py" -v
 
-powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.6
+powershell -ExecutionPolicy Bypass -File .\packaging\build_release.ps1 -Version 2.31.7
 ```
 
 ---

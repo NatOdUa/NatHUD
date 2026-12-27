@@ -290,10 +290,87 @@ class HudStateView:
         attr = {0: 'seek_slider', 1: 'cube_seek_slider', 2: 'card_seek_slider', 3: 'strip_seek_slider'}.get(idx)
         return getattr(self, attr, None) if attr else None
 
-    def _handle_seek_feedback(self, kind, sec, has_more=False):
+    def _has_pending_seek(self):
         transport = getattr(self, '_local_transport', None)
-        if has_more or (transport is not None and hasattr(transport, 'has_pending') and transport.has_pending('seek', 'seek_delta')):
+        return bool(transport is not None and hasattr(transport, 'has_pending') and transport.has_pending('seek', 'seek_delta'))
+
+    def _confirmed_seek_override(self, scope, actual, observed_at, now):
+        last = getattr(self, '_last_confirmed_seek', None)
+        if (scope is not None and last is not None and last[0] == scope
+                and now - last[2] <= 2.5 and (observed_at is None or observed_at < last[2])):
+            return last[1], last[2]
+        return actual, observed_at
+
+    def _apply_seek_widgets(self, sec, dur=None):
+        if not finite(sec):
+            return
+        d = dur if (finite(dur) and dur > 0) else getattr(self, '_timeline_duration', 0.0)
+        d = max(0.0, float(d)) if finite(d) else 0.0
+        pos = max(0.0, min(d if d > 0 else 864000.0, float(sec)))
+        self._timeline_pos = pos
+        if not getattr(self, '_seeking', False) and d > 0:
+            d_int, p_int = int(d), int(pos)
+            for sname in ('seek_slider', 'cube_seek_slider', 'card_seek_slider', 'strip_seek_slider'):
+                sl = getattr(self, sname, None)
+                if sl is not None:
+                    slider_update(sl, d_int, p_int)
+        t_cur = fmt_time(pos)
+        t_dur = fmt_time(d) if d > 0 else '--:--'
+        for lname in ('cur_time_lbl', 'card_cur_time_lbl'):
+            lbl = getattr(self, lname, None)
+            if lbl is not None:
+                write_if_changed(lbl, 'text', 'setText', t_cur)
+        if not getattr(self, '_temp_status', None) and hasattr(self, 'cube_time_lbl'):
+            write_if_changed(self.cube_time_lbl, 'text', 'setText', f"{t_cur} / {t_dur}")
+        if hasattr(self, 'strip_time_lbl') and hasattr(self, '_set_strip_time'):
+            self._set_strip_time(f"{t_cur} / {t_dur}")
+
+    def _on_seek_slider_moved(self, val):
+        if not getattr(self, '_seeking', False) or not finite(val):
+            return
+        self._apply_seek_widgets(float(val))
+
+    def _preview_seek_delta(self, delta, current_override=None, dur_override=None):
+        scope = self._seek_drag_scope()
+        if scope is None or not finite(delta):
+            return
+        dur = dur_override if (finite(dur_override) and dur_override > 0) else getattr(self, '_timeline_duration', 0.0)
+        if not finite(dur) or dur <= 0:
+            return
+        now = time.monotonic()
+        base = None
+        hold = getattr(self, '_seek_hold', None)
+        if hold is not None and hold.scope == scope and now < hold.deadline and finite(hold.goal):
+            base = hold.goal
+        else:
+            last = getattr(self, '_last_confirmed_seek', None)
+            obs_at = None
+            if isinstance(scope, tuple) and scope:
+                if scope[0] == 'mpv':
+                    obs_at = getattr(getattr(self, '_mpv_poller', None), 'updated_at', None)
+                elif scope[0] == 'remote':
+                    obs_at = getattr(getattr(getattr(self, 'remote_mgr', None), 'last_snapshot', None), 'timestamp', None)
+            if last is not None and last[0] == scope and now - last[2] <= 2.5 and (obs_at is None or last[2] > obs_at):
+                base = last[1]
+            elif current_override is not None and finite(current_override):
+                base = current_override
+            else:
+                base = getattr(self, '_timeline_pos', None)
+        if not finite(base):
+            return
+        from recovery_state import PendingValue
+        preview = max(0.0, min(float(dur), float(base) + float(delta)))
+        self._seek_hold = PendingValue.create(scope, preview, now)
+        self._apply_seek_widgets(preview, dur)
+
+    def _handle_seek_feedback(self, kind, sec, has_more=False):
+        if finite(sec):
+            self._last_confirmed_seek = (self._seek_drag_scope(), float(sec), time.monotonic())
+        if has_more or self._has_pending_seek():
             return False
+        self._seek_hold = None
+        if finite(sec) and not getattr(self, '_seeking', False):
+            self._apply_seek_widgets(float(sec))
         msg = f'Перемотка: {fmt_time(sec)}'
         idx = self.stack.currentIndex() if hasattr(self, 'stack') else 0
         if idx == 1 and hasattr(self, 'cube_meta_lbl') and self.cube_meta_lbl.isVisible():
@@ -400,9 +477,17 @@ class HudStateView:
 
         # A cached/extrapolated position is display-only, not a fresh observation.
         if snap and snap.connection_state==ConnectionState.READY and not snap.is_stale:
-            if getattr(self,'_seek_hold',None) is not None:
-                preview=self._preview_value('seek',snap.position_s,snap.timestamp)
-                if getattr(self,'_seek_hold',None) is not None and finite(preview):pos=preview
+            if getattr(self,'_seeking',False):
+                _asl = self._active_seek_slider()
+                if _asl is not None and _asl.maximum() > 0:
+                    pos = float(_asl.value())
+            else:
+                _s_pos, _s_obs = self._confirmed_seek_override(self._seek_drag_scope(), snap.position_s, snap.timestamp, time.monotonic())
+                if getattr(self,'_seek_hold',None) is not None:
+                    preview=self._preview_value('seek',_s_pos,_s_obs)
+                    if finite(preview):pos=preview
+                else:
+                    pos=_s_pos
             if vol_pct is not None:
                 vol_pct, vol_obs = self._confirmed_volume_override(self._seek_drag_scope(), vol_pct, snap.timestamp, time.monotonic())
                 vol_pct = self._preview_value('volume', vol_pct, None if self._has_pending_browser_volume() else vol_obs)
@@ -892,8 +977,14 @@ class HudStateView:
         raw_title, raw_artist, raw_album = (str(v or '')[:4096] for v in (raw_title,raw_artist,raw_album))
         dur = max(0.,min(864000.,float(dur))) if finite(dur) else 0.
         pos = max(0.,min(dur if dur else 864000.,float(pos))) if finite(pos) else 0.
-        if not self._seeking:
-            pos=self._preview_value('seek',pos,self._mpv_poller.updated_at if src=='feishin' else smtc_st.get('_position_observed_at'))
+        if getattr(self, '_seeking', False):
+            _asl = self._active_seek_slider()
+            if _asl is not None and _asl.maximum() > 0:
+                pos = float(_asl.value())
+        else:
+            _obs_at = self._mpv_poller.updated_at if src == 'feishin' else smtc_st.get('_position_observed_at')
+            pos, _obs_at = self._confirmed_seek_override(self._seek_drag_scope(), pos, _obs_at, now)
+            pos = self._preview_value('seek', pos, None if self._has_pending_seek() else _obs_at)
         self._active_app_name = app_display_name
         self._active_app_icon = app_icon
         local_ready=self._local_target_key() is not None

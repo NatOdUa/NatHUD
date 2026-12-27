@@ -1538,7 +1538,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         self._relative_intent.clear()
         self._browser_volume_ids=set();self._volume_scopes={}
         self._seeking = False
-        self._seek_hold = None
+        self._seek_hold = None; self._last_confirmed_seek = None
         self._vol_hold = None
         self._volume_drag_scope=None
         popup=getattr(self,'_speed_popup',None)
@@ -1573,6 +1573,9 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                     if hasattr(self,'_handle_rejected_volume_ui') and not self._handle_rejected_volume_ui(has_more=any(x.kind in ('volume','volume_delta') for x in results[i+1:])): continue
                     self._last_local_volume_route=(None,None); self._vol_hold=None
                     if hasattr(self,'_sync_state'): QTimer.singleShot(0,self._sync_state)
+                elif r.kind in ('seek','seek_delta'):
+                    if any(x.kind in ('seek','seek_delta') for x in results[i+1:]) or (hasattr(self,'_has_pending_seek') and self._has_pending_seek()): continue
+                    self._seek_hold=None; self._last_confirmed_seek=None
                 self._show_temp_cube_status('Feishin Remote: проверьте сервер и авторизацию' if r.status=='native_unavailable' else 'Команда не подтверждена')
             elif r.kind in ('volume','volume_delta'):
                 is_browser_mixer = r.target[0]=='mixer' and is_browser(r.target[1])
@@ -3883,7 +3886,9 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._show_temp_cube_status('Перемотка недоступна'); return
             dev=self.remote_mgr.active_device
             if dev and dev.protocol=='browser':
-                self.remote_mgr.router.route_command('adjust_seek',{'delta':float(delta)},lambda:None,self.remote_mgr.dispatch);return
+                self.remote_mgr.router.route_command('adjust_seek',{'delta':float(delta)},lambda:None,self.remote_mgr.dispatch)
+                if hasattr(self,'_preview_seek_delta'): self._preview_seek_delta(delta,current_override=snap.extrapolated_position(),dur_override=snap.duration_s)
+                return
             pos,dur=snap.extrapolated_position(),snap.duration_s
             scope=(snap.target_id,snap.generation,snap.session_id)
         elif self._command_source()=='smtc':
@@ -3892,7 +3897,8 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
                 self._show_temp_cube_status('Перемотка недоступна'); return
             pos,dur=st.get('position'),st.get('duration'); scope=self._local_target_key()
         else:
-            self._submit_local('seek_delta',float(delta));return
+            if self._submit_local('seek_delta',float(delta)) and hasattr(self,'_preview_seek_delta'): self._preview_seek_delta(delta)
+            return
         target=self._relative_intent.step(scope,'seek',pos,delta,dur)
         if target is None:self._show_temp_cube_status('Перемотка недоступна');return
         self._apply_seek(target,relative=True)
@@ -3909,6 +3915,7 @@ class NatHUDWindow(QWidget, HudLayouts, HudSettings, HudStateView):
         elif not self._submit_local('seek',float(target_seconds)):
             return
         self._seek_hold=PendingValue.create(scope,float(target_seconds),time.monotonic())
+        if hasattr(self,'_apply_seek_widgets'): self._apply_seek_widgets(float(target_seconds))
 
     def _seek_drag_scope(self):
         if getattr(self,'remote_mgr',None) and self.remote_mgr.is_remote_active:

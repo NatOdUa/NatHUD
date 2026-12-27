@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.31.7] - 2026-12-27
+
+### Fixed
+- **Zero Timecode & Seekbar Jitter When Seeking In Place (`hud_state_view.py`, `nathud.pyw`, `hud_layouts.py`, `hud_widgets.py`):**
+  - Added optimistic seek preview (`_preview_seek_delta`), immediate drag timecode updates (`_on_seek_slider_moved`), and stale-poll shielding (`_confirmed_seek_override`) so rapid `Shift + Wheel` ticks and seekbar drags never snap the timecode or slider backward before MPV/browser ACKs catch up.
+  - Stabilized Strip/Taskbar time label measurement using a fixed digit template (`re.sub(r'\d', '8', ...)`) so proportional digits (`1` ↔ `8`) never jitter the label width or shift adjacent buttons.
+  - Protected active `show_value_tooltip()` seek popups from delayed `QEvent.Type.ToolTip` overwrites and scoped their hover rect across the full slider width while keeping `mouseMoveEvent` scrubbing instantaneous.
+
 ## [2.31.6] - 2026-12-27
 
 ### Added & Fixed

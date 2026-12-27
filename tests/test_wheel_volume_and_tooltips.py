@@ -362,6 +362,8 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         self.assertIs(scheduled[0][1], gui._sync_state)
 
     def test_mpv_stale_poller_never_snaps_slider_back_after_ack(self):
+        from qt_compat.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
         scope = ('mpv', r'\\.\pipe\mpvserver-1', 'song.flac', ('p', 1))
         view = _FakeView(scope, vol=50, mpv_vol=50)
         view._local_transport = NS(has_pending=lambda *kinds: False)
@@ -423,6 +425,8 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         self.assertNotIn('_master', fake._vol_write_hold)
 
     def test_seek_click_on_hovered_slider_suppresses_center_toast_and_delta_anchors_on_slider(self):
+        from qt_compat.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
         scope = ('mpv', r'\\.\pipe\mpvserver-1', 'song.flac', ('p', 1))
         view = _FakeView(scope, vol=50, mpv_vol=50)
         view._local_transport = NS(has_pending=lambda *kinds: False)
@@ -452,6 +456,84 @@ class TestOptimisticVolumeAndAck(unittest.TestCase):
         sl.show_value_tooltip.reset_mock()
         self.assertFalse(view._handle_seek_feedback('seek_delta', 52.0, has_more=True))
         sl.show_value_tooltip.assert_not_called()
+
+    def test_optimistic_seek_preview_stale_poll_shield_and_stable_strip_width(self):
+        from qt_compat.QtCore import QEvent, QPoint, QPointF, Qt
+        from qt_compat.QtGui import QHelpEvent, QMouseEvent
+        from qt_compat.QtWidgets import QApplication, QLabel
+        from hud_widgets import ClickSlider
+        import hud_layouts
+
+        from qt_compat.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
+        scope = ('mpv', r'\\.\pipe\mpvserver-1', 'song.flac', ('p', 1))
+        view = _FakeView(scope, vol=50, mpv_vol=50)
+        view._local_transport = NS(has_pending=lambda *kinds: False)
+        view._timeline_pos = 30.0
+        view._timeline_duration = 180.0
+        view._seeking = False
+        view._temp_status = None
+        view.stack = NS(currentIndex=lambda: 3)
+        view.cfg = {'feedback_ms': 2500}
+        view.ui = lambda s: s
+        view._show_temp_cube_status = Mock()
+        view.cur_time_lbl = QLabel('0:30')
+        view.strip_time_lbl = QLabel('0:30 / 3:00')
+        recorded_strip = []
+        view._set_strip_time = lambda s: recorded_strip.append(s)
+
+        # Rapid Shift+Wheel ticks advance optimistically without snapping back
+        view._preview_seek_delta(5.0)
+        view._preview_seek_delta(5.0)
+        self.assertEqual(view._seek_hold.goal, 40.0)
+        self.assertEqual(view.cur_time_lbl.text(), '0:40')
+        self.assertEqual(recorded_strip[-1], '0:40 / 3:00')
+
+        # ACK holds while more seek commands pending, then settles cleanly
+        self.assertFalse(view._handle_seek_feedback('seek_delta', 35.0, has_more=True))
+        self.assertIsNotNone(view._seek_hold)
+        self.assertTrue(view._handle_seek_feedback('seek_delta', 40.0, has_more=False))
+        self.assertIsNone(view._seek_hold)
+        ack_ts = view._last_confirmed_seek[2]
+
+        # Stale poll timestamp BEFORE ACK must NOT snap timecode backward
+        sp, so = view._confirmed_seek_override(scope, 30.0, ack_ts - 0.25, ack_ts + 0.05)
+        self.assertEqual(sp, 40.0)
+        self.assertEqual(so, ack_ts)
+        # Fresh poll AFTER ACK takes over cleanly
+        fp, fo = view._confirmed_seek_override(scope, 41.0, ack_ts + 0.3, ack_ts + 0.35)
+        self.assertEqual(fp, 41.0)
+        self.assertEqual(fo, ack_ts + 0.3)
+
+        # Strip time label width is identical across proportional digits (1:11 vs 1:28)
+        fake_strip = NS(
+            cfg={'btn_visible_help': True, 'right_click_action': 'menu', 'show_cover_art': False, 'btn_visible_cover': True, 'btn_visible_source': True},
+            width=lambda: 340,
+            height=lambda: 48,
+            _taskbar_widget_active=lambda: False,
+            strip_time_lbl=QLabel(),
+        )
+        hud_layouts.HudLayouts._set_strip_time(fake_strip, '1:11 / 3:11', 340, 48)
+        w1 = fake_strip.strip_time_lbl.width()
+        hud_layouts.HudLayouts._set_strip_time(fake_strip, '1:28 / 3:48', 340, 48)
+        w2 = fake_strip.strip_time_lbl.width()
+        self.assertEqual(w1, w2)
+
+        # Delayed QEvent.Type.ToolTip must not overwrite active show_value_tooltip; mouseMove clears guard
+        sl = ClickSlider(Qt.Orientation.Horizontal)
+        sl.setRange(0, 180)
+        sl.resize(200, 14)
+        sl.set_hover_formatter(lambda v, _lo, _hi: f'{int(v)}s')
+        self.assertTrue(sl.show_value_tooltip(45, text='Перемотка: 0:45', duration_ms=1500))
+        self.assertEqual(sl._last_hover_tip[1], 'Перемотка: 0:45')
+        ev_tt = QHelpEvent(QEvent.Type.ToolTip, QPoint(10, 5), QPoint(100, 100))
+        self.assertTrue(sl.event(ev_tt))
+        self.assertEqual(sl._last_hover_tip[1], 'Перемотка: 0:45')
+        ev_mv = QMouseEvent(QEvent.Type.MouseMove, QPointF(100, 5), QPointF(200, 100), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        sl.mouseMoveEvent(ev_mv)
+        self.assertEqual(sl._value_tip_until, 0.0)
+        sl.deleteLater()
+        app.processEvents()
 
 
 class TestTooltipStylesheetScoping(unittest.TestCase):

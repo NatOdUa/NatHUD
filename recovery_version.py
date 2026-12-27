@@ -1,2 +1,2 @@
 """NatHUD release version identifier."""
-BUILD_ID="2.31.6"
+BUILD_ID="2.31.7"

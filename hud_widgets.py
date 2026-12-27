@@ -2,6 +2,7 @@
 import ctypes
 from ctypes import wintypes
 import math
+import time
 from ui_locale import dialog_translator
 from hud_accessibility import keyboard_slider_target
 from qt_compat.QtCore import QEvent, Qt, QSize, QPoint, QRect, QTimer
@@ -66,6 +67,7 @@ class ClickSlider(QSlider):
         self._hover_formatter = None
         self._hover_tip_active = False
         self._last_hover_tip = None
+        self._value_tip_until = 0.0
         self._ab_range = (None, None)
         self._ab_color = None
 
@@ -125,7 +127,7 @@ class ClickSlider(QSlider):
         text = self._hover_formatter(self._value_from_x(x), self.minimum(), self.maximum())
         return str(text) if text else None
 
-    def _place_tooltip_at_x(self, ix: int, text: str, duration_ms: int = 4000, *, rect_w: int = 1):
+    def _place_tooltip_at_x(self, ix: int, text: str, duration_ms: int = 4000, *, rect_x: int | None = None, rect_w: int = 1):
         fm = QFontMetrics(QToolTip.font())
         tip_w = fm.horizontalAdvance(text) + 14
         tip_h = fm.height() + 12
@@ -142,7 +144,8 @@ class ClickSlider(QSlider):
             elif qy + 16 < ag.top():
                 qy = bottom_y - 12
             qx = max(ag.left(), min(ag.x() + ag.width() - tip_w, qx))
-        QToolTip.showText(QPoint(qx, qy), text, self, QRect(ix, 0, max(1, rect_w), max(1, self.height())), max(1, int(duration_ms)))
+        rx = ix if rect_x is None else int(rect_x)
+        QToolTip.showText(QPoint(qx, qy), text, self, QRect(rx, 0, max(1, rect_w), max(1, self.height())), max(1, int(duration_ms)))
         self._hover_tip_active = True
         self._last_hover_tip = (ix, text)
 
@@ -155,7 +158,8 @@ class ClickSlider(QSlider):
         label = str(text) if text else (str(self._hover_formatter(clamped, self.minimum(), self.maximum())) if self._hover_formatter else f'{int(round(clamped))}')
         if not label:
             return False
-        self._place_tooltip_at_x(ix, label, duration_ms=duration_ms)
+        self._value_tip_until = time.monotonic() + max(0.4, min(3.0, float(duration_ms) / 1000.0))
+        self._place_tooltip_at_x(ix, label, duration_ms=duration_ms, rect_x=0, rect_w=max(1, self.width()))
         return True
 
     def _show_hover_tooltip(self, x: float, force: bool = False):
@@ -180,6 +184,7 @@ class ClickSlider(QSlider):
 
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.isEnabled():
+            self._value_tip_until = 0.0
             self.setSliderDown(True)
             self._set_from_mouse(e)
             self._show_hover_tooltip(e.position().x(), force=True)
@@ -188,6 +193,7 @@ class ClickSlider(QSlider):
         super().mousePressEvent(e)
 
     def mouseMoveEvent(self, e):
+        self._value_tip_until = 0.0
         if self.isSliderDown() and e.buttons() & Qt.MouseButton.LeftButton:
             self._set_from_mouse(e)
             self._show_hover_tooltip(e.position().x())
@@ -207,6 +213,9 @@ class ClickSlider(QSlider):
 
     def event(self, e):
         if e.type() == QEvent.Type.ToolTip and self._hover_formatter is not None:
+            if time.monotonic() < getattr(self, '_value_tip_until', 0.0):
+                e.accept()
+                return True
             if self.isEnabled():
                 self._show_hover_tooltip(e.pos().x(), force=True)
             else:

@@ -3,6 +3,7 @@ A mixin owns purely presentation-oriented construction; the QWidget controller
 owns transport, event handling, timers and persistence. No reverse import.
 """
 import math
+import re
 from qt_compat.QtWidgets import (QWidget, QFrame, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QSizePolicy, QLayout, QStackedLayout, QGraphicsDropShadowEffect)
 from qt_compat.QtGui import QFont, QFontMetrics, QColor
@@ -250,6 +251,7 @@ class HudLayouts:
         self.card_seek_slider.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.card_seek_slider.setFixedHeight(14)
         self.card_seek_slider.sliderPressed.connect(self._begin_seek_drag)
+        self.card_seek_slider.sliderMoved.connect(self._on_seek_slider_moved)
         self.card_seek_slider.sliderReleased.connect(self._on_card_seek_released)
         seek_row.addWidget(self.card_seek_slider, stretch=1)
 
@@ -514,6 +516,7 @@ class HudLayouts:
         self.strip_seek_slider.setMinimumWidth(0)
         self.strip_seek_slider.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.strip_seek_slider.sliderPressed.connect(self._begin_seek_drag)
+        self.strip_seek_slider.sliderMoved.connect(self._on_seek_slider_moved)
         self.strip_seek_slider.sliderReleased.connect(self._on_strip_seek_released)
         r2.addWidget(self.strip_seek_slider, stretch=1)
         self.strip_vol_slider=ClickSlider(Qt.Orientation.Horizontal)
@@ -581,12 +584,13 @@ class HudLayouts:
         show_help = bool(self.cfg.get('btn_visible_help', True)) and w >= 210
         show_menu = (self.cfg.get('right_click_action', 'menu') == 'next') and w >= 110
         extra_btns = int(show_help) + int(show_menu) - (2 if (in_tb_widget and b.show_utilities) else 0)
-        width = strip_time_width(w, h, fm.horizontalAdvance(self._strip_full_time), source, reserved_w=reserved_w, extra_btns=extra_btns)
+        metric_sample = re.sub(r'\d', '8', self._strip_full_time)
+        width = strip_time_width(w, h, fm.horizontalAdvance(metric_sample), source, reserved_w=reserved_w, extra_btns=extra_btns)
         # Only the numeric label may shrink in pathological durations; preserve full tooltip.
         for px in range(b.font_px, 6, -1):
             font.setPixelSize(px)
             fm = QFontMetrics(font)
-            if fm.horizontalAdvance(self._strip_full_time) + 2 <= width:
+            if fm.horizontalAdvance(metric_sample) + 2 <= width:
                 break
         if self.strip_time_lbl.font() != font:
             self.strip_time_lbl.setFont(font)
@@ -1152,6 +1156,7 @@ class HudLayouts:
         self.seek_slider.set_hover_formatter(self._format_seek_hover_time)
         self.seek_slider.setFixedHeight(12)
         self.seek_slider.sliderPressed.connect(self._begin_seek_drag)
+        self.seek_slider.sliderMoved.connect(self._on_seek_slider_moved)
         self.seek_slider.sliderReleased.connect(self._on_seek_released)
         seek_box.addWidget(self.seek_slider)
 
@@ -1323,6 +1328,7 @@ class HudLayouts:
         self.cube_seek_slider.setRange(0, 100)
         self.cube_seek_slider.set_hover_formatter(self._format_seek_hover_time)
         self.cube_seek_slider.sliderPressed.connect(self._begin_seek_drag)
+        self.cube_seek_slider.sliderMoved.connect(self._on_seek_slider_moved)
         self.cube_seek_slider.sliderReleased.connect(self._on_cube_seek_released)
         self.cube_layout.addWidget(self.cube_seek_slider)
 
